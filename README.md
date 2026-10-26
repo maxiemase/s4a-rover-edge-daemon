@@ -1,1 +1,86 @@
 # s4a-rover-edge-daemon
+### Sidewalks4All: Autonomous Onboard Rover Edge Telemetry & Vision Daemon
+**University of Evansville — School of Engineering & Computer Science**  
+**Senior Design Capstone (CS 495 / CS 497)**  
+*Student Researcher: RS | Faculty Advisor: Dr. Maxwell Omwenga*
+
+---
+
+## 1. Project Overview & Mission
+The Sidewalks4All rover platform ("Gizmo") surveys urban pedestrian infrastructure to map Americans with Disabilities Act (ADA) compliance violations (e.g., cross slope $>2\%$, running slope $>5\%$, vertical trip hazards $>0.25''$). 
+
+This repository contains the onboard edge computing software running on the rover's **NVIDIA Jetson Orin Nano** embedded computer.
+
+### The Problem Statement (CS 495 Benchmark):
+> *"Evansville's sidewalk repair crews and manual wheelchair users have no public, citywide record of which sidewalks and curb ramps violate ADA limits (5% running slope, 2% cross slope, ¼-inch vertical change, 60-inch passing space), and the Sidewalks4All rover built to collect that data cannot yet do so reliably. Its current script, `live_detection_and_sensor.py`, runs camera capture, FP32 YOLO inference, and disk logging in a single synchronous loop on a Jetson board drawing about 4.8 W. In an 8-minute test it logged only 1,291 of about 1,990 expected 250 ms IMU/GPS records, so about 35% were dropped. Can an asynchronous multi-process daemon running an INT8-quantized YOLO model sustain vision inference at ≥15–20 FPS while polling the IMU at 250 ms, with ≤1% dropped records and zero data loss over a 45-minute survey run, within the rover's 20 W total payload power budget?"*
+
+---
+
+## 2. Repository Structure
+```text
+s4a-rover-edge-daemon/
+├── README.md                      # Project documentation & benchmark specs
+├── .gitignore                     # Excludes heavy datasets, videos, and temp files
+├── requirements.txt               # Python package dependencies
+│
+├── src/                           # Source code
+│   ├── live_detection_and_sensor.py  # [TARGET] Synchronous baseline to refactor into async daemon
+│   ├── test_modbus.py                # Standalone Modbus RTU reader for WitMotion IMU/GPS (addr 0x50)
+│   ├── test_sensor.py                # Sensor interface verification
+│   ├── export.py                     # TensorRT / ONNX engine export script
+│   └── refine_gps.py                 # Time-synchronization and spatial interpolation reference
+│
+├── models/                        # Trained computer vision weights
+│   ├── best.pt                       # Pre-trained YOLOv8 weights (curbramps, crosswalks, obstacles, surfaceproblem)
+│   └── model_results.txt             # Model performance baseline and validation metrics
+│
+├── sample_data/                   # Offline sample CSV logs for parser testing
+│   ├── sensor_continuous_sample.csv  # 250ms IMU stream (angles, accelerations, flags)
+│   └── log_sample.csv                # Synchronous vision+sensor log
+│
+└── docs/                          # Hardware & architectural reference
+    ├── Jetson_Setup_Guide.md         # JetPack configuration, drivers (ch341), and dialout setup
+    ├── tegrastats.txt                # Empirical 4.8W power & GPU utilization baseline log
+    ├── sensor_specs.txt              # Hardware register map & Modbus protocol specs
+    ├── system_architecture.png       # End-to-end Sidewalks4All macro architecture diagram
+    └── CS495_Proposal_Guide_RS.tex   # Senior capstone proposal blueprint
+```
+
+---
+
+## 3. Getting Started on the Jetson Orin Nano
+
+### Prerequisites
+* NVIDIA Jetson Orin Nano / Nano running **JetPack 5.x or 6.x**
+* Python 3.8+ with PyTorch for Jetson (built with CUDA support)
+* WitMotion WTGAHRS3-485 GPS/IMU Sensor connected via USB-to-RS485 adapter (`/dev/ttyUSB0`)
+* USB Webcam / CSI camera
+
+### Setup Environment
+```bash
+# 1. Clone repository
+git clone https://github.com/maxiemase/s4a-rover-edge-daemon.git
+cd s4a-rover-edge-daemon
+
+# 2. Install dependencies
+pip3 install -r requirements.txt
+
+# 3. Grant serial port permissions (logout and log back in after this)
+sudo usermod -aG dialout $USER
+```
+
+### Running the Baseline Script
+```bash
+python3 src/live_detection_and_sensor.py \
+    --model models/best.pt \
+    --port /dev/ttyUSB0 \
+    --source 0 \
+    --tare
+```
+
+---
+
+## 4. Engineering Milestones (CS 495 / CS 497)
+1. **Multiprocessing Decoupling:** Separate Modbus polling (250 ms / 4 Hz) and video inference into independent non-blocking processes via `multiprocessing.Queue` or shared memory.
+2. **Model Quantization:** Quantize `models/best.pt` to TensorRT INT8/FP16 using `model.export(format="engine", half=True)` to maximize frame rate under the embedded power envelope.
+3. **Field Reliability:** Implement local SQLite caching to guarantee zero dropped sensor records during Wi-Fi disconnects, with auto-sync upon reconnection.

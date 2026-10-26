@@ -1,0 +1,185 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue!70!black,urlcolor=blue!70!black,citecolor=blue!70!black]{hyperref}
+
+% Define Palette
+\definecolor{uepurple}{RGB}{76, 38, 131}
+\definecolor{ueorange}{RGB}{235, 110, 36}
+\definecolor{darkgray}{RGB}{50, 50, 50}
+\definecolor{lightgray}{RGB}{245, 247, 250}
+
+% Header and Footer setup
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\textcolor{darkgray}{\small CS 495/497 Senior Capstone Research Brief}}
+\lhead{\textcolor{uepurple}{\textbf{University of Evansville $\vert$ Sidewalks4All}}}
+\rfoot{\thepage}
+
+% Styling section headers
+\titleformat{\section}{\Large\bfseries\color{uepurple}}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{darkgray}}{\thesubsection}{1em}{}
+
+% Box styles
+\tcbset{
+    sharp corners,
+    boxrule=1pt,
+    colback=lightgray,
+    colframe=uepurple,
+    fonttitle=\bfseries,
+    coltitle=white,
+    attach boxed title to top left={yshift=-2mm, xshift=4mm},
+    boxed title style={colback=uepurple}
+}
+
+\newtcolorbox{challengebox}[1]{
+    title={#1},
+    colback=blue!3!white,
+    colframe=uepurple,
+    boxrule=1.2pt
+}
+
+\newtcolorbox{tipbox}[1]{
+    title={#1},
+    colback=orange!5!white,
+    colframe=ueorange,
+    boxrule=1.2pt
+}
+
+\begin{document}
+
+\begin{center}
+    {\LARGE\bfseries\color{uepurple} CS 495 / CS 497 Senior Design Capstone}\\[0.5em]
+    {\Large\bfseries Project Scoping Brief: Advancing the Sidewalks4All Pipeline}\\[0.4em]
+    {\large\textbf{Transitioning Proof-of-Concepts into a Scalable Production Platform}}\\[1em]
+    \textbf{Student Researcher:} RS \quad $\vert$ \quad \textbf{Advisor \& Course Instructor:} Dr. Maxwell Omwenga\\
+    \textit{School of Engineering and Computer Science, University of Evansville}
+\end{center}
+
+\vspace{0.5em}
+\hrule height 1.5pt
+\vspace{1.5em}
+
+\section{The Capstone Objective: Don't Reinvent the Wheel---Scale It}
+A senior design project in our lab is neither a toy homework assignment nor a greenfield project built from scratch. During Spring and Summer 2026, the Sidewalks4All initiative successfully developed and tested core proof-of-concept prototypes:
+\begin{itemize}[leftmargin=1.8em]
+    \item \textbf{Pre-Trained AI Detection Model:} We have an accurate, trained YOLO vision model located at \texttt{runs/detect/sidewalks4all610/weights/best.pt} capable of identifying curb ramps, crosswalks, surface cracks, and obstacles.
+    \item \textbf{Rover Telemetry \& Sensor Acquisition:} A functional live script (\texttt{scripts/live\_detection\_and\_sensor.py}) that polls a WitMotion WTGAHRS3-485 Modbus sensor, recording running slope ($\text{AngleX}$), cross slope ($\text{AngleY}$), vertical acceleration ($\text{AccelZ}$), and GPS coordinates.
+    \item \textbf{Preliminary Routing \& Disability Tax Exploration:} Experimental routing scripts (\texttt{scripts/disability\_tax\_router.py} and \texttt{calculate\_disability\_tax.py}) that snap obstacle GeoJSON points to OpenStreetMap walking graphs to simulate detour penalties.
+    \item \textbf{Interactive Sensor Visualizer:} A React/Vite web application (\texttt{visualizer/}) featuring synchronized Recharts time-series graphs and a Leaflet GPS heatmap.
+\end{itemize}
+
+\textbf{Your Mission:} These proof-of-concept components currently exist as isolated, fragile scripts requiring manual execution. Your capstone goal across CS 495 (Fall) and CS 497 (Spring) is to select \textbf{one major architectural pillar}, drill down deeply, and engineer a robust, automated, and scalable pipeline ready for real-world deployment with the \textbf{City of Evansville} and regional planners.
+
+\vspace{1em}
+
+\section{Select Your Track: Three High-Impact Capstone Components}
+
+% TRACK 1
+\begin{challengebox}{Track 1: Production ``Disability Tax'' Routing Engine \& Dynamic API}
+\textbf{Inherited Assets:} \texttt{scripts/disability\_tax\_router.py}, \texttt{calculate\_disability\_tax.py}, and existing detection GeoJSON datasets.
+
+\textbf{Current State \& Limitations:} The current prototype downloads an OpenStreetMap bounding box on the fly for every single route query (taking 10--15\,s), applies an arbitrary static penalty (\texttt{weight += 5000}), and outputs a static Folium HTML file for a single test route. It does not integrate continuous terrain data.
+
+\textbf{What You Will Engineer (Your Deliverable):}
+\begin{enumerate}[leftmargin=1.5em]
+    \item Pre-compile and index a persistent urban sidewalk graph for the Evansville Promise Neighborhood (via NetworkX, pgRouting, or GraphHopper).
+    \item Implement the true mathematical Disability Tax formulation:
+    \begin{equation*}
+    D_{tax} = \int_{0}^{L} \Big(1 + P_{slope}(x) + P_{surface}(x)\Big) dx + \sum_{j=1}^{N} w_j \Omega_j
+    \end{equation*}
+    dynamically weighting edges using continuous slope/bumpiness variance alongside YOLO detections.
+    \item Build a high-performance REST/WebSocket API (FastAPI) that returns multi-profile accessible routes (manual wheelchair vs. motorized vs. walker) in $<250\,\text{ms}$.
+    \item Interface directly with the React visualizer to allow real-time interactive origin/destination routing on the map.
+\end{enumerate}
+\end{challengebox}
+
+\vspace{1em}
+
+% TRACK 2
+\begin{challengebox}{Track 2: Automated Data Ingestion, Video-GPS Sync, \& Sidewalk Scoring Pipeline}
+\textbf{Inherited Assets:} \texttt{scripts/integrate\_yolo\_gps.py}, \texttt{best.pt}, sensor CSV logs, and the React visualizer.
+
+\textbf{Current State \& Limitations:} Merging video detections with sensor data currently requires manual execution of multiple ad-hoc scripts. Points are logged as raw spatial scatter rather than segmented sidewalk blocks, and composite ADA scoring is calculated manually.
+
+\textbf{What You Will Engineer (Your Deliverable):}
+\begin{enumerate}[leftmargin=1.5em]
+    \item Develop an automated ingestion engine that takes raw Gizmo survey runs (video + Modbus CSV), runs batch inference via \texttt{best.pt}, and synchronizes multi-rate timestamps with sub-meter spatial accuracy.
+    \item Implement the automated Sidewalk Score ($S$) and Equity Score ($E_{km}$) algorithms, segmenting continuous sensor points into discrete municipal sidewalk segments.
+    \item Generate validated, normalized GeoJSON/JSON payloads that automatically feed the React visualizer dashboard, assigning parcel-level ADA compliance grades.
+\end{enumerate}
+\end{challengebox}
+
+\vspace{1em}
+
+% TRACK 3
+\begin{challengebox}{Track 3: Industrialized Onboard Rover Edge Telemetry Daemon}
+\textbf{Inherited Assets:} \texttt{scripts/live\_detection\_and\_sensor.py}, Jetson setup documentation, and \texttt{best.pt}.
+
+\textbf{Current State \& Limitations:} The live detection script is synchronous; Modbus polling, camera capture, PyTorch inference, and file I/O execute in a single blocking loop. Any delay in inference causes serial buffer lag or dropped video frames.
+
+\textbf{What You Will Engineer (Your Deliverable):}
+\begin{enumerate}[leftmargin=1.5em]
+    \item Re-architect the system into an asynchronous multi-process daemon (using shared memory / multiprocessing queues) ensuring Modbus polling at 250\,ms is completely decoupled from visual inference.
+    \item Quantize \texttt{best.pt} to TensorRT (FP16/INT8), profiling inference speed, thermals, and power consumption under an embedded 20\,W budget.
+    \item Build self-healing field capabilities: auto-reconnect on serial dropout, local SQLite caching, and an automated background sync daemon when docking to campus Wi-Fi.
+\end{enumerate}
+\end{challengebox}
+
+\newpage
+
+\section{Your CS 495 Assignment: Formulating the Five-Slot Statement}
+Review Chapter 6 from our lecture slides. Choose one of the three tracks above and draft a \textbf{2--3 sentence problem statement} that strictly fills all five slots:
+
+\vspace{0.5em}
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{@{} l l X @{}}
+\toprule
+\textbf{Slot} & \textbf{Designation} & \textbf{What You Must Investigate \& Supply} \\
+\midrule
+\textbf{1. WHO} & Bears the Cost & Identify the exact stakeholder (e.g., city engineers, manual wheelchair users). \\
+\textbf{2. WHAT} & Measurable Defect & What is broken today? State the \textbf{empirical baseline} from our current codebase (e.g., current 15\,s routing latency, manual 45-min file preparation, synchronous frame drops). \\
+\textbf{3. WHERE} & Operating Context & The explicit operational constraints (e.g., Evansville Promise Neighborhood network, embedded compute limits, offline field conditions). \\
+\textbf{4. WHY} & Concrete Consequence & Why does this matter? (e.g., wheelchair users stranded at physical dead-ends, misallocated municipal repair funds). \\
+\textbf{5. HOW MUCH} & Falsifiable Target & Your engineering goal expressed with \textbf{explicit numbers and units} (e.g., $<250\,\text{ms}$ query time, $<10\,\text{min}$ ingestion throughput, $\ge 20\,\text{FPS}$ sustained). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{0.8em}
+
+\subsection{Documenting Your 4-Pass Evolution}
+In your Phase 1 proposal draft, you must include the evolution of your statement through all four passes:
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Pass v0 (Solution-First):} What you colloquially want to build.
+    \item \textbf{Pass v1 (Unbounded Problem):} The high-level problem statement.
+    \item \textbf{Pass v2 (Contextualized):} Filling WHO, WHERE, and WHY, but missing bounds.
+    \item \textbf{Pass v3 (The Defense-Ready Statement):} All five slots filled, with zero vague adjectives, an empirical baseline, and a falsifiable bound.
+\end{itemize}
+
+\vspace{1em}
+
+\section{Audit Checklist: Zero Red Flags (Lecture 6, Slide 10)}
+Before submitting your topic proposal, audit your statement against these criteria:
+\begin{tipbox}{Audit Checklist}
+\begin{itemize}[leftmargin=1.5em]
+    \item[$\square$] \textbf{No ``I want to build...'':} Open with the real-world stakeholder and defect, not your intended software artifact.
+    \item[$\square$] \textbf{No Naked Adjectives:} Replace words like \textit{faster, scalable, robust, or seamless} with numbers, units, and baselines.
+    \item[$\square$] \textbf{Falsifiable:} Ensure an independent evaluator can run benchmark tests to verify whether your target was met.
+    \item[$\square$] \textbf{Direct Link to Existing Assets:} Explicitly reference how your work starts from \texttt{best.pt}, \texttt{live\_detection\_and\_sensor.py}, or \texttt{disability\_tax\_router.py}.
+\end{itemize}
+\end{tipbox}
+
+\end{document}
