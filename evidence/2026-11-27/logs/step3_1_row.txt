@@ -1,0 +1,10 @@
+Run folder: runs/step3_1_v1
+  Run used:       20261127_125623 (longest; also in folder: 20261127_113556)
+  Vision FPS:     16.94 (lowest 5 s window 14.99, 57 windows, warm-up left out)
+  Inference:      32.1 ms
+  IMU drop rate:  34.92% (768 of 1180 expected rows logged)
+  Poll gap:       384.4 ms
+  Power (VDD_IN): 4.80 W average, 5.05 W peak; GPU load 31%, peak temperature 49.2 C
+
+Golden Table row (Vision FPS | Infer ms | IMU drop | Poll gap ms | Val mAP50 | Power W):
+  1. Original v1 (Sync PyTorch FP32) | 16.9 | 32.1 | 34.92% | 384.4 | (from yolo val) | 4.80

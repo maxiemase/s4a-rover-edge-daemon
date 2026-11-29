@@ -1,0 +1,1 @@
+Timestamp,Monotonic,Frame,Class,Conf,Lat,Lon,AngleX(RunningSlope),AngleY(CrossSlope),VerticalAccelZ(g),ADA_Flags,SensorAge(ms),"BBox(x1,y1,x2,y2)",Image

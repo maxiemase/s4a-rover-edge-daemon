@@ -1,0 +1,13 @@
+173-
+174-
+175:def to_int16(val):
+176-    """Two's complement: a raw word of 0 to 65535 becomes -32768 to +32767 (e.g. 65535 -> -1, 32768 -> -32768).
+177-    Used for AngleX/Y/Z (0x3D-0x3F), acceleration (0x34-0x36), and angular velocity (0x37-0x39)."""
+178-    return val - 65536 if val >= 32768 else val
+--
+320-
+321-            if regs is not None:
+322:                s16 = lambda addr: to_int16(regs[addr])
+323-
+324-                # Apply moving average filter (length 4 = 1 second)
+325-                hist_x.append(s16(0x3D) / 32768.0 * 180.0)

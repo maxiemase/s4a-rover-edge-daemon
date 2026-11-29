@@ -1,0 +1,3 @@
+Database: runs/step5_int8/s4a.db
+  sensor_records     4847 rows,    2423 not synced yet
+  detections         1892 rows,      13 not synced yet

@@ -1,0 +1,11 @@
+Loading model: models/best.pt
+Connected to sensor on /dev/ttyUSB0
+Camera mode: 640x480 @ 30 FPS
+Starting detection. Press 'q' to quit.
+v1 baseline run: 295.0 s, 4972 frames, model models/best.pt
+  Average FPS (all):          16.85
+  Average FPS (after warm-up): 16.97
+  Average inference time:     32.4 ms
+  Sensor rows logged:         768 of 1180 expected at 250 ms (34.9% dropped)
+  Sensor poll gap:            average 384.4 ms
+Finished.

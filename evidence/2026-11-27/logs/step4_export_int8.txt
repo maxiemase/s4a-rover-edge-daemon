@@ -1,0 +1,363 @@
+WARNING ⚠️ 'int8' is deprecated and will be removed in the future. Use 'quantize' instead.
+Ultralytics 8.4.82 🚀 Python-3.10.12 torch-2.10.0 CUDA:0 (Orin, 7620MiB)
+WARNING ⚠️ TensorRT 10.3.0 on JetPack 6 with int8 has known end2end build issues, disabling end2end branch. For a fix, see https://docs.ultralytics.com/guides/nvidia-jetson/#why-does-my-tensorrt-int8-export-disable-end2end-on-jetpack-6
+Model summary (fused): 73 layers, 3,006,428 parameters, 0 gradients, 8.1 GFLOPs
+
+[34m[1mPyTorch:[0m starting from 'models/best.pt' with input shape (1, 3, 416, 416) BCHW and output shape(s) (1, 8, 3549) (6.0 MB)
+
+[34m[1mONNX:[0m starting export with onnx 1.17.0 opset 18...
+[34m[1mONNX:[0m slimming with onnxslim 0.1.99...
+[34m[1mONNX:[0m export success ✅ 3.2s, saved as 'models/best.onnx' (11.6 MB)
+[34m[1mTensorRT:[0m collecting INT8 calibration images from 'data=calib/calib.yaml'
+[KDownloading https://ultralytics.com/assets/Arial.ttf to '/home/uecyber/.config/Ultralytics/Arial.ttf': 16% ━━────────── 128.0/755.1KB 1.2MB/s 0.1s<0.5s[KDownloading https://ultralytics.com/assets/Arial.ttf to '/home/uecyber/.config/Ultralytics/Arial.ttf': 44% ━━━━━─────── 336.0/755.1KB 1.8MB/s 0.2s<0.2s[KDownloading https://ultralytics.com/assets/Arial.ttf to '/home/uecyber/.config/Ultralytics/Arial.ttf': 74% ━━━━━━━━╸─── 560.0/755.1KB 2.1MB/s 0.3s<0.1s[KDownloading https://ultralytics.com/assets/Arial.ttf to '/home/uecyber/.config/Ultralytics/Arial.ttf': 100% ━━━━━━━━━━━━ 755.1KB 1.8MB/s 0.4s
+[34m[1mval: [0mFast image access ✅ (ping: 0.1±0.0 ms, read: 29.8±14.2 MB/s, size: 119.6 KB)
+[K[34m[1mval: [0mScanning /home/uecyber/Downloads/jetson_transfer/calib/labels... 47 images, 0 backgrounds, 0 corrupt: 15% ━╸────────── 47/294 130.4it/s 0.1s<1.9s[K[34m[1mval: [0mScanning /home/uecyber/Downloads/jetson_transfer/calib/labels... 124 images, 61 backgrounds, 0 corrupt: 42% ━━━━━─────── 124/294 317.2it/s 0.2s<0.5s[K[34m[1mval: [0mScanning /home/uecyber/Downloads/jetson_transfer/calib/labels... 174 images, 61 backgrounds, 0 corrupt: 59% ━━━━━━━───── 174/294 365.0it/s 0.3s<0.3s[K[34m[1mval: [0mScanning /home/uecyber/Downloads/jetson_transfer/calib/labels... 228 images, 69 backgrounds, 0 corrupt: 77% ━━━━━━━━━─── 228/294 412.4it/s 0.4s<0.2s[K[34m[1mval: [0mScanning /home/uecyber/Downloads/jetson_transfer/calib/labels... 288 images, 85 backgrounds, 0 corrupt: 97% ━━━━━━━━━━━╸ 288/294 461.9it/s 0.5s<0.0s[K[34m[1mval: [0mScanning /home/uecyber/Downloads/jetson_transfer/calib/labels... 294 images, 85 backgrounds, 0 corrupt: 100% ━━━━━━━━━━━━ 294/294 555.2it/s 0.5s
+[34m[1mval: [0mNew cache created: /home/uecyber/Downloads/jetson_transfer/calib/labels.cache
+WARNING ⚠️ [34m[1mTensorRT:[0m >300 images recommended for INT8 calibration, found 294 images.
+
+[34m[1mTensorRT:[0m starting export with TensorRT 10.3.0...
+[11/22/2026-15:42:31] [TRT] [I] [MemUsageChange] Init CUDA: CPU +2, GPU +0, now: CPU 674, GPU 3558 (MiB)
+[11/22/2026-15:42:34] [TRT] [I] [MemUsageChange] Init builder kernel library: CPU +927, GPU +734, now: CPU 1644, GPU 4323 (MiB)
+[11/22/2026-15:42:34] [TRT] [I] ----------------------------------------------------------------
+[11/22/2026-15:42:34] [TRT] [I] Input filename:   models/best.onnx
+[11/22/2026-15:42:34] [TRT] [I] ONNX IR version:  0.0.8
+[11/22/2026-15:42:34] [TRT] [I] Opset version:    18
+[11/22/2026-15:42:34] [TRT] [I] Producer name:    pytorch
+[11/22/2026-15:42:34] [TRT] [I] Producer version: 2.10.0
+[11/22/2026-15:42:34] [TRT] [I] Domain:           
+[11/22/2026-15:42:34] [TRT] [I] Model version:    0
+[11/22/2026-15:42:34] [TRT] [I] Doc string:       
+[11/22/2026-15:42:34] [TRT] [I] ----------------------------------------------------------------
+[34m[1mTensorRT:[0m input "images" with shape(1, 3, 416, 416) DataType.FLOAT
+[34m[1mTensorRT:[0m output "output0" with shape(1, 8, 3549) DataType.FLOAT
+[34m[1mTensorRT:[0m building INT8 engine as models/best.engine
+[11/22/2026-15:42:34] [TRT] [I] Perform graph optimization on calibration graph.
+[11/22/2026-15:42:34] [TRT] [I] Local timing cache in use. Profiling results in this builder pass will not be stored.
+[11/22/2026-15:42:40] [TRT] [I] Detected 1 inputs and 3 output network tensors.
+[11/22/2026-15:42:43] [TRT] [I] Total Host Persistent Memory: 300928
+[11/22/2026-15:42:43] [TRT] [I] Total Device Persistent Memory: 344064
+[11/22/2026-15:42:43] [TRT] [I] Total Scratch Memory: 4608
+[11/22/2026-15:42:43] [TRT] [I] [BlockAssignment] Started assigning block shifts. This will take 265 steps to complete.
+[11/22/2026-15:42:43] [TRT] [I] [BlockAssignment] Algorithm ShiftNTopDown took 37.7042ms to assign 12 blocks to 265 nodes requiring 10787840 bytes.
+[11/22/2026-15:42:43] [TRT] [I] Total Activation Memory: 10787840
+[11/22/2026-15:42:43] [TRT] [I] Total Weights Memory: 17319940
+[11/22/2026-15:42:43] [TRT] [I] Engine generation completed in 8.63831 seconds.
+[11/22/2026-15:42:43] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +0, GPU +10, now: CPU 0, GPU 42 (MiB)
+[11/22/2026-15:42:43] [TRT] [I] Starting Calibration.
+[11/22/2026-15:42:43] [TRT] [I]   Calibrated batch 0 in 0.266015 seconds.
+[11/22/2026-15:42:44] [TRT] [I]   Calibrated batch 1 in 0.226376 seconds.
+[11/22/2026-15:42:44] [TRT] [I]   Calibrated batch 2 in 0.224804 seconds.
+[11/22/2026-15:42:44] [TRT] [I]   Calibrated batch 3 in 0.234284 seconds.
+[11/22/2026-15:42:44] [TRT] [I]   Calibrated batch 4 in 0.214819 seconds.
+[11/22/2026-15:42:45] [TRT] [I]   Calibrated batch 5 in 0.223271 seconds.
+[11/22/2026-15:42:45] [TRT] [I]   Calibrated batch 6 in 0.222823 seconds.
+[11/22/2026-15:42:45] [TRT] [I]   Calibrated batch 7 in 0.20573 seconds.
+[11/22/2026-15:42:45] [TRT] [I]   Calibrated batch 8 in 0.190177 seconds.
+[11/22/2026-15:42:46] [TRT] [I]   Calibrated batch 9 in 0.237084 seconds.
+[11/22/2026-15:42:46] [TRT] [I]   Calibrated batch 10 in 0.22707 seconds.
+[11/22/2026-15:42:46] [TRT] [I]   Calibrated batch 11 in 0.205949 seconds.
+[11/22/2026-15:42:46] [TRT] [I]   Calibrated batch 12 in 0.236036 seconds.
+[11/22/2026-15:42:47] [TRT] [I]   Calibrated batch 13 in 0.216911 seconds.
+[11/22/2026-15:42:47] [TRT] [I]   Calibrated batch 14 in 0.219845 seconds.
+[11/22/2026-15:42:47] [TRT] [I]   Calibrated batch 15 in 0.209763 seconds.
+[11/22/2026-15:42:47] [TRT] [I]   Calibrated batch 16 in 0.19148 seconds.
+[11/22/2026-15:42:48] [TRT] [I]   Calibrated batch 17 in 0.237486 seconds.
+[11/22/2026-15:42:48] [TRT] [I]   Calibrated batch 18 in 0.229452 seconds.
+[11/22/2026-15:42:48] [TRT] [I]   Calibrated batch 19 in 0.292464 seconds.
+[11/22/2026-15:42:48] [TRT] [I]   Calibrated batch 20 in 0.233251 seconds.
+[11/22/2026-15:42:49] [TRT] [I]   Calibrated batch 21 in 0.266509 seconds.
+[11/22/2026-15:42:49] [TRT] [I]   Calibrated batch 22 in 0.261261 seconds.
+[11/22/2026-15:42:49] [TRT] [I]   Calibrated batch 23 in 0.226374 seconds.
+[11/22/2026-15:42:49] [TRT] [I]   Calibrated batch 24 in 0.262259 seconds.
+[11/22/2026-15:42:50] [TRT] [I]   Calibrated batch 25 in 0.232841 seconds.
+[11/22/2026-15:42:50] [TRT] [I]   Calibrated batch 26 in 0.215451 seconds.
+[11/22/2026-15:42:50] [TRT] [I]   Calibrated batch 27 in 0.209807 seconds.
+[11/22/2026-15:42:50] [TRT] [I]   Calibrated batch 28 in 0.199306 seconds.
+[11/22/2026-15:42:51] [TRT] [I]   Calibrated batch 29 in 0.205143 seconds.
+[11/22/2026-15:42:51] [TRT] [I]   Calibrated batch 30 in 0.231222 seconds.
+[11/22/2026-15:42:51] [TRT] [I]   Calibrated batch 31 in 0.215059 seconds.
+[11/22/2026-15:42:51] [TRT] [I]   Calibrated batch 32 in 0.20899 seconds.
+[11/22/2026-15:42:52] [TRT] [I]   Calibrated batch 33 in 0.201991 seconds.
+[11/22/2026-15:42:52] [TRT] [I]   Calibrated batch 34 in 0.209948 seconds.
+[11/22/2026-15:42:52] [TRT] [I]   Calibrated batch 35 in 0.215646 seconds.
+[11/22/2026-15:42:52] [TRT] [I]   Calibrated batch 36 in 0.2106 seconds.
+[11/22/2026-15:42:52] [TRT] [I]   Calibrated batch 37 in 0.209865 seconds.
+[11/22/2026-15:42:53] [TRT] [I]   Calibrated batch 38 in 0.217321 seconds.
+[11/22/2026-15:42:53] [TRT] [I]   Calibrated batch 39 in 0.217804 seconds.
+[11/22/2026-15:42:53] [TRT] [I]   Calibrated batch 40 in 0.200841 seconds.
+[11/22/2026-15:42:53] [TRT] [I]   Calibrated batch 41 in 0.200275 seconds.
+[11/22/2026-15:42:54] [TRT] [I]   Calibrated batch 42 in 0.236393 seconds.
+[11/22/2026-15:42:54] [TRT] [I]   Calibrated batch 43 in 0.20567 seconds.
+[11/22/2026-15:42:54] [TRT] [I]   Calibrated batch 44 in 0.291413 seconds.
+[11/22/2026-15:42:54] [TRT] [I]   Calibrated batch 45 in 0.230989 seconds.
+[11/22/2026-15:42:55] [TRT] [I]   Calibrated batch 46 in 0.226366 seconds.
+[11/22/2026-15:42:55] [TRT] [I]   Calibrated batch 47 in 0.229045 seconds.
+[11/22/2026-15:42:55] [TRT] [I]   Calibrated batch 48 in 0.221175 seconds.
+[11/22/2026-15:42:55] [TRT] [I]   Calibrated batch 49 in 0.28673 seconds.
+[11/22/2026-15:42:56] [TRT] [I]   Calibrated batch 50 in 0.232876 seconds.
+[11/22/2026-15:42:56] [TRT] [I]   Calibrated batch 51 in 0.232488 seconds.
+[11/22/2026-15:42:56] [TRT] [I]   Calibrated batch 52 in 0.25637 seconds.
+[11/22/2026-15:42:57] [TRT] [I]   Calibrated batch 53 in 0.258731 seconds.
+[11/22/2026-15:42:57] [TRT] [I]   Calibrated batch 54 in 0.228723 seconds.
+[11/22/2026-15:42:57] [TRT] [I]   Calibrated batch 55 in 0.243217 seconds.
+[11/22/2026-15:42:57] [TRT] [I]   Calibrated batch 56 in 0.220501 seconds.
+[11/22/2026-15:42:58] [TRT] [I]   Calibrated batch 57 in 0.209179 seconds.
+[11/22/2026-15:42:58] [TRT] [I]   Calibrated batch 58 in 0.221105 seconds.
+[11/22/2026-15:42:58] [TRT] [I]   Calibrated batch 59 in 0.228959 seconds.
+[11/22/2026-15:42:58] [TRT] [I]   Calibrated batch 60 in 0.28974 seconds.
+[11/22/2026-15:42:59] [TRT] [I]   Calibrated batch 61 in 0.242806 seconds.
+[11/22/2026-15:42:59] [TRT] [I]   Calibrated batch 62 in 0.22575 seconds.
+[11/22/2026-15:42:59] [TRT] [I]   Calibrated batch 63 in 0.232584 seconds.
+[11/22/2026-15:42:59] [TRT] [I]   Calibrated batch 64 in 0.286821 seconds.
+[11/22/2026-15:43:00] [TRT] [I]   Calibrated batch 65 in 0.270479 seconds.
+[11/22/2026-15:43:00] [TRT] [I]   Calibrated batch 66 in 0.284995 seconds.
+[11/22/2026-15:43:00] [TRT] [I]   Calibrated batch 67 in 0.23631 seconds.
+[11/22/2026-15:43:01] [TRT] [I]   Calibrated batch 68 in 0.2612 seconds.
+[11/22/2026-15:43:01] [TRT] [I]   Calibrated batch 69 in 0.25963 seconds.
+[11/22/2026-15:43:01] [TRT] [I]   Calibrated batch 70 in 0.23377 seconds.
+[11/22/2026-15:43:01] [TRT] [I]   Calibrated batch 71 in 0.267756 seconds.
+[11/22/2026-15:43:02] [TRT] [I]   Calibrated batch 72 in 0.237793 seconds.
+[11/22/2026-15:43:02] [TRT] [I]   Calibrated batch 73 in 0.238186 seconds.
+[11/22/2026-15:43:02] [TRT] [I]   Calibrated batch 74 in 0.208389 seconds.
+[11/22/2026-15:43:02] [TRT] [I]   Calibrated batch 75 in 0.213217 seconds.
+[11/22/2026-15:43:03] [TRT] [I]   Calibrated batch 76 in 0.211531 seconds.
+[11/22/2026-15:43:03] [TRT] [I]   Calibrated batch 77 in 0.229732 seconds.
+[11/22/2026-15:43:03] [TRT] [I]   Calibrated batch 78 in 0.215023 seconds.
+[11/22/2026-15:43:03] [TRT] [I]   Calibrated batch 79 in 0.235354 seconds.
+[11/22/2026-15:43:04] [TRT] [I]   Calibrated batch 80 in 0.218061 seconds.
+[11/22/2026-15:43:04] [TRT] [I]   Calibrated batch 81 in 0.209873 seconds.
+[11/22/2026-15:43:04] [TRT] [I]   Calibrated batch 82 in 0.186911 seconds.
+[11/22/2026-15:43:04] [TRT] [I]   Calibrated batch 83 in 0.236691 seconds.
+[11/22/2026-15:43:04] [TRT] [I]   Calibrated batch 84 in 0.210607 seconds.
+[11/22/2026-15:43:05] [TRT] [I]   Calibrated batch 85 in 0.232901 seconds.
+[11/22/2026-15:43:05] [TRT] [I]   Calibrated batch 86 in 0.235514 seconds.
+[11/22/2026-15:43:05] [TRT] [I]   Calibrated batch 87 in 0.213601 seconds.
+[11/22/2026-15:43:05] [TRT] [I]   Calibrated batch 88 in 0.212441 seconds.
+[11/22/2026-15:43:06] [TRT] [I]   Calibrated batch 89 in 0.204697 seconds.
+[11/22/2026-15:43:06] [TRT] [I]   Calibrated batch 90 in 0.20709 seconds.
+[11/22/2026-15:43:06] [TRT] [I]   Calibrated batch 91 in 0.235334 seconds.
+[11/22/2026-15:43:06] [TRT] [I]   Calibrated batch 92 in 0.233537 seconds.
+[11/22/2026-15:43:07] [TRT] [I]   Calibrated batch 93 in 0.241432 seconds.
+[11/22/2026-15:43:07] [TRT] [I]   Calibrated batch 94 in 0.284945 seconds.
+[11/22/2026-15:43:07] [TRT] [I]   Calibrated batch 95 in 0.269488 seconds.
+[11/22/2026-15:43:08] [TRT] [I]   Calibrated batch 96 in 0.284091 seconds.
+[11/22/2026-15:43:08] [TRT] [I]   Calibrated batch 97 in 0.218546 seconds.
+[11/22/2026-15:43:08] [TRT] [I]   Calibrated batch 98 in 0.243624 seconds.
+[11/22/2026-15:43:08] [TRT] [I]   Calibrated batch 99 in 0.219214 seconds.
+[11/22/2026-15:43:09] [TRT] [I]   Calibrated batch 100 in 0.289996 seconds.
+[11/22/2026-15:43:09] [TRT] [I]   Calibrated batch 101 in 0.229732 seconds.
+[11/22/2026-15:43:09] [TRT] [I]   Calibrated batch 102 in 0.228433 seconds.
+[11/22/2026-15:43:09] [TRT] [I]   Calibrated batch 103 in 0.214133 seconds.
+[11/22/2026-15:43:10] [TRT] [I]   Calibrated batch 104 in 0.200972 seconds.
+[11/22/2026-15:43:10] [TRT] [I]   Calibrated batch 105 in 0.207671 seconds.
+[11/22/2026-15:43:10] [TRT] [I]   Calibrated batch 106 in 0.215636 seconds.
+[11/22/2026-15:43:10] [TRT] [I]   Calibrated batch 107 in 0.207677 seconds.
+[11/22/2026-15:43:10] [TRT] [I]   Calibrated batch 108 in 0.216935 seconds.
+[11/22/2026-15:43:11] [TRT] [I]   Calibrated batch 109 in 0.209186 seconds.
+[11/22/2026-15:43:11] [TRT] [I]   Calibrated batch 110 in 0.20094 seconds.
+[11/22/2026-15:43:11] [TRT] [I]   Calibrated batch 111 in 0.205872 seconds.
+[11/22/2026-15:43:11] [TRT] [I]   Calibrated batch 112 in 0.230011 seconds.
+[11/22/2026-15:43:12] [TRT] [I]   Calibrated batch 113 in 0.208157 seconds.
+[11/22/2026-15:43:12] [TRT] [I]   Calibrated batch 114 in 0.235506 seconds.
+[11/22/2026-15:43:12] [TRT] [I]   Calibrated batch 115 in 0.220462 seconds.
+[11/22/2026-15:43:12] [TRT] [I]   Calibrated batch 116 in 0.219825 seconds.
+[11/22/2026-15:43:13] [TRT] [I]   Calibrated batch 117 in 0.232629 seconds.
+[11/22/2026-15:43:13] [TRT] [I]   Calibrated batch 118 in 0.221306 seconds.
+[11/22/2026-15:43:13] [TRT] [I]   Calibrated batch 119 in 0.201674 seconds.
+[11/22/2026-15:43:13] [TRT] [I]   Calibrated batch 120 in 0.207525 seconds.
+[11/22/2026-15:43:14] [TRT] [I]   Calibrated batch 121 in 0.206986 seconds.
+[11/22/2026-15:43:14] [TRT] [I]   Calibrated batch 122 in 0.206416 seconds.
+[11/22/2026-15:43:14] [TRT] [I]   Calibrated batch 123 in 0.230777 seconds.
+[11/22/2026-15:43:14] [TRT] [I]   Calibrated batch 124 in 0.218432 seconds.
+[11/22/2026-15:43:14] [TRT] [I]   Calibrated batch 125 in 0.230987 seconds.
+[11/22/2026-15:43:15] [TRT] [I]   Calibrated batch 126 in 0.224482 seconds.
+[11/22/2026-15:43:15] [TRT] [I]   Calibrated batch 127 in 0.222601 seconds.
+[11/22/2026-15:43:15] [TRT] [I]   Calibrated batch 128 in 0.228582 seconds.
+[11/22/2026-15:43:15] [TRT] [I]   Calibrated batch 129 in 0.267261 seconds.
+[11/22/2026-15:43:16] [TRT] [I]   Calibrated batch 130 in 0.238514 seconds.
+[11/22/2026-15:43:16] [TRT] [I]   Calibrated batch 131 in 0.20411 seconds.
+[11/22/2026-15:43:16] [TRT] [I]   Calibrated batch 132 in 0.234013 seconds.
+[11/22/2026-15:43:16] [TRT] [I]   Calibrated batch 133 in 0.225722 seconds.
+[11/22/2026-15:43:17] [TRT] [I]   Calibrated batch 134 in 0.22996 seconds.
+[11/22/2026-15:43:17] [TRT] [I]   Calibrated batch 135 in 0.27882 seconds.
+[11/22/2026-15:43:17] [TRT] [I]   Calibrated batch 136 in 0.215887 seconds.
+[11/22/2026-15:43:17] [TRT] [I]   Calibrated batch 137 in 0.21468 seconds.
+[11/22/2026-15:43:18] [TRT] [I]   Calibrated batch 138 in 0.239677 seconds.
+[11/22/2026-15:43:18] [TRT] [I]   Calibrated batch 139 in 0.282264 seconds.
+[11/22/2026-15:43:18] [TRT] [I]   Calibrated batch 140 in 0.235733 seconds.
+[11/22/2026-15:43:19] [TRT] [I]   Calibrated batch 141 in 0.239772 seconds.
+[11/22/2026-15:43:19] [TRT] [I]   Calibrated batch 142 in 0.210154 seconds.
+[11/22/2026-15:43:19] [TRT] [I]   Calibrated batch 143 in 0.215055 seconds.
+[11/22/2026-15:43:19] [TRT] [I]   Calibrated batch 144 in 0.233322 seconds.
+[11/22/2026-15:43:20] [TRT] [I]   Calibrated batch 145 in 0.269735 seconds.
+[11/22/2026-15:43:20] [TRT] [I]   Calibrated batch 146 in 0.230284 seconds.
+[11/22/2026-15:43:20] [TRT] [I]   Calibrated batch 147 in 0.227888 seconds.
+[11/22/2026-15:43:20] [TRT] [I]   Calibrated batch 148 in 0.228896 seconds.
+[11/22/2026-15:43:21] [TRT] [I]   Calibrated batch 149 in 0.267821 seconds.
+[11/22/2026-15:43:21] [TRT] [I]   Calibrated batch 150 in 0.233235 seconds.
+[11/22/2026-15:43:21] [TRT] [I]   Calibrated batch 151 in 0.227176 seconds.
+[11/22/2026-15:43:21] [TRT] [I]   Calibrated batch 152 in 0.26145 seconds.
+[11/22/2026-15:43:22] [TRT] [I]   Calibrated batch 153 in 0.233364 seconds.
+[11/22/2026-15:43:22] [TRT] [I]   Calibrated batch 154 in 0.207351 seconds.
+[11/22/2026-15:43:22] [TRT] [I]   Calibrated batch 155 in 0.211905 seconds.
+[11/22/2026-15:43:22] [TRT] [I]   Calibrated batch 156 in 0.213637 seconds.
+[11/22/2026-15:43:23] [TRT] [I]   Calibrated batch 157 in 0.289902 seconds.
+[11/22/2026-15:43:23] [TRT] [I]   Calibrated batch 158 in 0.261142 seconds.
+[11/22/2026-15:43:23] [TRT] [I]   Calibrated batch 159 in 0.210717 seconds.
+[11/22/2026-15:43:23] [TRT] [I]   Calibrated batch 160 in 0.232895 seconds.
+[11/22/2026-15:43:24] [TRT] [I]   Calibrated batch 161 in 0.233066 seconds.
+[11/22/2026-15:43:24] [TRT] [I]   Calibrated batch 162 in 0.22907 seconds.
+[11/22/2026-15:43:24] [TRT] [I]   Calibrated batch 163 in 0.226581 seconds.
+[11/22/2026-15:43:24] [TRT] [I]   Calibrated batch 164 in 0.291597 seconds.
+[11/22/2026-15:43:25] [TRT] [I]   Calibrated batch 165 in 0.235589 seconds.
+[11/22/2026-15:43:25] [TRT] [I]   Calibrated batch 166 in 0.226797 seconds.
+[11/22/2026-15:43:25] [TRT] [I]   Calibrated batch 167 in 0.232868 seconds.
+[11/22/2026-15:43:25] [TRT] [I]   Calibrated batch 168 in 0.217574 seconds.
+[11/22/2026-15:43:26] [TRT] [I]   Calibrated batch 169 in 0.258779 seconds.
+[11/22/2026-15:43:26] [TRT] [I]   Calibrated batch 170 in 0.241304 seconds.
+[11/22/2026-15:43:26] [TRT] [I]   Calibrated batch 171 in 0.227376 seconds.
+[11/22/2026-15:43:27] [TRT] [I]   Calibrated batch 172 in 0.233312 seconds.
+[11/22/2026-15:43:27] [TRT] [I]   Calibrated batch 173 in 0.228019 seconds.
+[11/22/2026-15:43:27] [TRT] [I]   Calibrated batch 174 in 0.208944 seconds.
+[11/22/2026-15:43:27] [TRT] [I]   Calibrated batch 175 in 0.238984 seconds.
+[11/22/2026-15:43:28] [TRT] [I]   Calibrated batch 176 in 0.2314 seconds.
+[11/22/2026-15:43:28] [TRT] [I]   Calibrated batch 177 in 0.225238 seconds.
+[11/22/2026-15:43:28] [TRT] [I]   Calibrated batch 178 in 0.211284 seconds.
+[11/22/2026-15:43:28] [TRT] [I]   Calibrated batch 179 in 0.21544 seconds.
+[11/22/2026-15:43:28] [TRT] [I]   Calibrated batch 180 in 0.211778 seconds.
+[11/22/2026-15:43:29] [TRT] [I]   Calibrated batch 181 in 0.231464 seconds.
+[11/22/2026-15:43:29] [TRT] [I]   Calibrated batch 182 in 0.226375 seconds.
+[11/22/2026-15:43:29] [TRT] [I]   Calibrated batch 183 in 0.218529 seconds.
+[11/22/2026-15:43:29] [TRT] [I]   Calibrated batch 184 in 0.217022 seconds.
+[11/22/2026-15:43:30] [TRT] [I]   Calibrated batch 185 in 0.222104 seconds.
+[11/22/2026-15:43:30] [TRT] [I]   Calibrated batch 186 in 0.231183 seconds.
+[11/22/2026-15:43:30] [TRT] [I]   Calibrated batch 187 in 0.218663 seconds.
+[11/22/2026-15:43:30] [TRT] [I]   Calibrated batch 188 in 0.211529 seconds.
+[11/22/2026-15:43:31] [TRT] [I]   Calibrated batch 189 in 0.208336 seconds.
+[11/22/2026-15:43:31] [TRT] [I]   Calibrated batch 190 in 0.213411 seconds.
+[11/22/2026-15:43:31] [TRT] [I]   Calibrated batch 191 in 0.209305 seconds.
+[11/22/2026-15:43:31] [TRT] [I]   Calibrated batch 192 in 0.208326 seconds.
+[11/22/2026-15:43:32] [TRT] [I]   Calibrated batch 193 in 0.220229 seconds.
+[11/22/2026-15:43:32] [TRT] [I]   Calibrated batch 194 in 0.231786 seconds.
+[11/22/2026-15:43:32] [TRT] [I]   Calibrated batch 195 in 0.211957 seconds.
+[11/22/2026-15:43:32] [TRT] [I]   Calibrated batch 196 in 0.21076 seconds.
+[11/22/2026-15:43:32] [TRT] [I]   Calibrated batch 197 in 0.23251 seconds.
+[11/22/2026-15:43:33] [TRT] [I]   Calibrated batch 198 in 0.206354 seconds.
+[11/22/2026-15:43:33] [TRT] [I]   Calibrated batch 199 in 0.202593 seconds.
+[11/22/2026-15:43:33] [TRT] [I]   Calibrated batch 200 in 0.205689 seconds.
+[11/22/2026-15:43:33] [TRT] [I]   Calibrated batch 201 in 0.234596 seconds.
+[11/22/2026-15:43:34] [TRT] [I]   Calibrated batch 202 in 0.200912 seconds.
+[11/22/2026-15:43:34] [TRT] [I]   Calibrated batch 203 in 0.212881 seconds.
+[11/22/2026-15:43:34] [TRT] [I]   Calibrated batch 204 in 0.217465 seconds.
+[11/22/2026-15:43:34] [TRT] [I]   Calibrated batch 205 in 0.205981 seconds.
+[11/22/2026-15:43:35] [TRT] [I]   Calibrated batch 206 in 0.206743 seconds.
+[11/22/2026-15:43:35] [TRT] [I]   Calibrated batch 207 in 0.230919 seconds.
+[11/22/2026-15:43:35] [TRT] [I]   Calibrated batch 208 in 0.212523 seconds.
+[11/22/2026-15:43:35] [TRT] [I]   Calibrated batch 209 in 0.213231 seconds.
+[11/22/2026-15:43:35] [TRT] [I]   Calibrated batch 210 in 0.205518 seconds.
+[11/22/2026-15:43:36] [TRT] [I]   Calibrated batch 211 in 0.222698 seconds.
+[11/22/2026-15:43:36] [TRT] [I]   Calibrated batch 212 in 0.201437 seconds.
+[11/22/2026-15:43:36] [TRT] [I]   Calibrated batch 213 in 0.204007 seconds.
+[11/22/2026-15:43:36] [TRT] [I]   Calibrated batch 214 in 0.190999 seconds.
+[11/22/2026-15:43:37] [TRT] [I]   Calibrated batch 215 in 0.231643 seconds.
+[11/22/2026-15:43:37] [TRT] [I]   Calibrated batch 216 in 0.229991 seconds.
+[11/22/2026-15:43:37] [TRT] [I]   Calibrated batch 217 in 0.201149 seconds.
+[11/22/2026-15:43:37] [TRT] [I]   Calibrated batch 218 in 0.206559 seconds.
+[11/22/2026-15:43:38] [TRT] [I]   Calibrated batch 219 in 0.211859 seconds.
+[11/22/2026-15:43:38] [TRT] [I]   Calibrated batch 220 in 0.202931 seconds.
+[11/22/2026-15:43:38] [TRT] [I]   Calibrated batch 221 in 0.211757 seconds.
+[11/22/2026-15:43:38] [TRT] [I]   Calibrated batch 222 in 0.201647 seconds.
+[11/22/2026-15:43:38] [TRT] [I]   Calibrated batch 223 in 0.229256 seconds.
+[11/22/2026-15:43:39] [TRT] [I]   Calibrated batch 224 in 0.198987 seconds.
+[11/22/2026-15:43:39] [TRT] [I]   Calibrated batch 225 in 0.20165 seconds.
+[11/22/2026-15:43:39] [TRT] [I]   Calibrated batch 226 in 0.212456 seconds.
+[11/22/2026-15:43:39] [TRT] [I]   Calibrated batch 227 in 0.228553 seconds.
+[11/22/2026-15:43:40] [TRT] [I]   Calibrated batch 228 in 0.230957 seconds.
+[11/22/2026-15:43:40] [TRT] [I]   Calibrated batch 229 in 0.293246 seconds.
+[11/22/2026-15:43:40] [TRT] [I]   Calibrated batch 230 in 0.243662 seconds.
+[11/22/2026-15:43:40] [TRT] [I]   Calibrated batch 231 in 0.223052 seconds.
+[11/22/2026-15:43:41] [TRT] [I]   Calibrated batch 232 in 0.267941 seconds.
+[11/22/2026-15:43:41] [TRT] [I]   Calibrated batch 233 in 0.238584 seconds.
+[11/22/2026-15:43:41] [TRT] [I]   Calibrated batch 234 in 0.267616 seconds.
+[11/22/2026-15:43:42] [TRT] [I]   Calibrated batch 235 in 0.240335 seconds.
+[11/22/2026-15:43:42] [TRT] [I]   Calibrated batch 236 in 0.2657 seconds.
+[11/22/2026-15:43:42] [TRT] [I]   Calibrated batch 237 in 0.263649 seconds.
+[11/22/2026-15:43:42] [TRT] [I]   Calibrated batch 238 in 0.237046 seconds.
+[11/22/2026-15:43:43] [TRT] [I]   Calibrated batch 239 in 0.237645 seconds.
+[11/22/2026-15:43:43] [TRT] [I]   Calibrated batch 240 in 0.224978 seconds.
+[11/22/2026-15:43:43] [TRT] [I]   Calibrated batch 241 in 0.283998 seconds.
+[11/22/2026-15:43:43] [TRT] [I]   Calibrated batch 242 in 0.238928 seconds.
+[11/22/2026-15:43:44] [TRT] [I]   Calibrated batch 243 in 0.232224 seconds.
+[11/22/2026-15:43:44] [TRT] [I]   Calibrated batch 244 in 0.284727 seconds.
+[11/22/2026-15:43:44] [TRT] [I]   Calibrated batch 245 in 0.22968 seconds.
+[11/22/2026-15:43:45] [TRT] [I]   Calibrated batch 246 in 0.259161 seconds.
+[11/22/2026-15:43:45] [TRT] [I]   Calibrated batch 247 in 0.243661 seconds.
+[11/22/2026-15:43:45] [TRT] [I]   Calibrated batch 248 in 0.233364 seconds.
+[11/22/2026-15:43:45] [TRT] [I]   Calibrated batch 249 in 0.267821 seconds.
+[11/22/2026-15:43:46] [TRT] [I]   Calibrated batch 250 in 0.240783 seconds.
+[11/22/2026-15:43:46] [TRT] [I]   Calibrated batch 251 in 0.222968 seconds.
+[11/22/2026-15:43:46] [TRT] [I]   Calibrated batch 252 in 0.288499 seconds.
+[11/22/2026-15:43:46] [TRT] [I]   Calibrated batch 253 in 0.231514 seconds.
+[11/22/2026-15:43:47] [TRT] [I]   Calibrated batch 254 in 0.225846 seconds.
+[11/22/2026-15:43:47] [TRT] [I]   Calibrated batch 255 in 0.208046 seconds.
+[11/22/2026-15:43:47] [TRT] [I]   Calibrated batch 256 in 0.219314 seconds.
+[11/22/2026-15:43:47] [TRT] [I]   Calibrated batch 257 in 0.22511 seconds.
+[11/22/2026-15:43:48] [TRT] [I]   Calibrated batch 258 in 0.226443 seconds.
+[11/22/2026-15:43:48] [TRT] [I]   Calibrated batch 259 in 0.234294 seconds.
+[11/22/2026-15:43:48] [TRT] [I]   Calibrated batch 260 in 0.262108 seconds.
+[11/22/2026-15:43:48] [TRT] [I]   Calibrated batch 261 in 0.243521 seconds.
+[11/22/2026-15:43:49] [TRT] [I]   Calibrated batch 262 in 0.231339 seconds.
+[11/22/2026-15:43:49] [TRT] [I]   Calibrated batch 263 in 0.293732 seconds.
+[11/22/2026-15:43:49] [TRT] [I]   Calibrated batch 264 in 0.233581 seconds.
+[11/22/2026-15:43:49] [TRT] [I]   Calibrated batch 265 in 0.221163 seconds.
+[11/22/2026-15:43:50] [TRT] [I]   Calibrated batch 266 in 0.261784 seconds.
+[11/22/2026-15:43:50] [TRT] [I]   Calibrated batch 267 in 0.238411 seconds.
+[11/22/2026-15:43:50] [TRT] [I]   Calibrated batch 268 in 0.219528 seconds.
+[11/22/2026-15:43:50] [TRT] [I]   Calibrated batch 269 in 0.215281 seconds.
+[11/22/2026-15:43:51] [TRT] [I]   Calibrated batch 270 in 0.220657 seconds.
+[11/22/2026-15:43:51] [TRT] [I]   Calibrated batch 271 in 0.204258 seconds.
+[11/22/2026-15:43:51] [TRT] [I]   Calibrated batch 272 in 0.212465 seconds.
+[11/22/2026-15:43:51] [TRT] [I]   Calibrated batch 273 in 0.224275 seconds.
+[11/22/2026-15:43:52] [TRT] [I]   Calibrated batch 274 in 0.233982 seconds.
+[11/22/2026-15:43:52] [TRT] [I]   Calibrated batch 275 in 0.269432 seconds.
+[11/22/2026-15:43:52] [TRT] [I]   Calibrated batch 276 in 0.218608 seconds.
+[11/22/2026-15:43:52] [TRT] [I]   Calibrated batch 277 in 0.225364 seconds.
+[11/22/2026-15:43:53] [TRT] [I]   Calibrated batch 278 in 0.220634 seconds.
+[11/22/2026-15:43:53] [TRT] [I]   Calibrated batch 279 in 0.210409 seconds.
+[11/22/2026-15:43:53] [TRT] [I]   Calibrated batch 280 in 0.21127 seconds.
+[11/22/2026-15:43:53] [TRT] [I]   Calibrated batch 281 in 0.202349 seconds.
+[11/22/2026-15:43:54] [TRT] [I]   Calibrated batch 282 in 0.210064 seconds.
+[11/22/2026-15:43:54] [TRT] [I]   Calibrated batch 283 in 0.210803 seconds.
+[11/22/2026-15:43:54] [TRT] [I]   Calibrated batch 284 in 0.205242 seconds.
+[11/22/2026-15:43:54] [TRT] [I]   Calibrated batch 285 in 0.204115 seconds.
+[11/22/2026-15:43:55] [TRT] [I]   Calibrated batch 286 in 0.213257 seconds.
+[11/22/2026-15:43:55] [TRT] [I]   Calibrated batch 287 in 0.208211 seconds.
+[11/22/2026-15:43:55] [TRT] [I]   Calibrated batch 288 in 0.212698 seconds.
+[11/22/2026-15:43:55] [TRT] [I]   Calibrated batch 289 in 0.206982 seconds.
+[11/22/2026-15:43:55] [TRT] [I]   Calibrated batch 290 in 0.20832 seconds.
+[11/22/2026-15:43:56] [TRT] [I]   Calibrated batch 291 in 0.218831 seconds.
+[11/22/2026-15:43:56] [TRT] [I]   Calibrated batch 292 in 0.217145 seconds.
+[11/22/2026-15:43:56] [TRT] [I]   Calibrated batch 293 in 0.289227 seconds.
+[11/22/2026-15:43:56] [TRT] [I]   Post Processing Calibration data in 0.00476052 seconds.
+[11/22/2026-15:43:56] [TRT] [I] Calibration completed in 82.22 seconds.
+[11/22/2026-15:43:56] [TRT] [I] Writing Calibration Cache for calibrator: TRT-100300-MinMaxCalibration
+[11/22/2026-15:43:56] [TRT] [I] Local timing cache in use. Profiling results in this builder pass will not be stored.
+[11/22/2026-15:49:38] [TRT] [I] Detected 1 inputs and 3 output network tensors.
+[11/22/2026-15:50:01] [TRT] [I] Total Host Persistent Memory: 353424
+[11/22/2026-15:50:01] [TRT] [I] Total Device Persistent Memory: 65024
+[11/22/2026-15:50:01] [TRT] [I] Total Scratch Memory: 0
+[11/22/2026-15:50:01] [TRT] [I] [BlockAssignment] Started assigning block shifts. This will take 100 steps to complete.
+[11/22/2026-15:50:01] [TRT] [I] [BlockAssignment] Algorithm ShiftNTopDown took 10.2421ms to assign 9 blocks to 100 nodes requiring 3573760 bytes.
+[11/22/2026-15:50:01] [TRT] [I] Total Activation Memory: 3572736
+[11/22/2026-15:50:01] [TRT] [I] Total Weights Memory: 3204100
+[11/22/2026-15:50:02] [TRT] [I] Engine generation completed in 365.357 seconds.
+[11/22/2026-15:50:02] [TRT] [I] [MemUsageStats] Peak memory usage of TRT CPU/GPU memory allocators: CPU 3 MiB, GPU 52 MiB
+[11/22/2026-15:50:02] [TRT] [I] [MemUsageStats] Peak memory usage during Engine building and serialization: CPU: 3028 MiB
+[34m[1mTensorRT:[0m export success ✅ 457.5s, saved as 'models/best.engine' (4.5 MB)
+
+Export complete (459.3s)
+Results saved to [1m/home/uecyber/Downloads/jetson_transfer/models/best.engine[0m
+Predict:         yolo predict task=detect model=models/best.engine imgsz=416 
+Validate:        yolo val task=detect model=models/best.engine imgsz=416 data=data.yaml  
+Visualize:       https://netron.app
+💡 Learn more at https://docs.ultralytics.com/modes/export

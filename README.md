@@ -84,3 +84,43 @@ python3 src/live_detection_and_sensor.py \
 1. **Multiprocessing Decoupling:** Separate Modbus polling (250 ms / 4 Hz) and video inference into independent non-blocking processes via `multiprocessing.Queue` or shared memory.
 2. **Model Quantization:** Quantize `models/best.pt` to TensorRT INT8/FP16 using `model.export(format="engine", half=True)` to maximize frame rate under the embedded power envelope.
 3. **Field Reliability:** Implement local SQLite caching to guarantee zero dropped sensor records during Wi-Fi disconnects, with auto-sync upon reconnection.
+
+---
+
+## 5. Final Rerun Results (Jetson Orin Nano, November 27, 2026)
+All three milestones above are implemented and were measured on the rover's Jetson Orin Nano (JetPack 6.2, 25 W mode) after the advisor's "Hardware Log Audit & Final Rerun Guide" (USB camera set to MJPG 640x480 @ 30 FPS). The model is the frozen `models/best.pt` (imgsz 416) in every row.
+
+### Golden Table
+| Configuration | Vision FPS (live camera) | Inference | IMU records dropped | Poll gap | mAP50 (143 test images) | Power (VDD_IN) |
+|---|---|---|---|---|---|---|
+| 1. Original v1 (sync loop, PyTorch FP32) | 16.9 | 32.1 ms | 34.92% (768 of 1,180) | 384.4 ms | 0.659 | 4.80 W |
+| 2. v2 (separate 250 ms sensor process, FP32) | 17.0 | 32.1 ms | 0.00% (0 of 2,398) | 250.0 ms | 0.659 | 4.84 W |
+| 3. v3 daemon (4 processes) + TensorRT FP16 | 15.0 | 17.8 ms | 0.00% (0 of 2,423) | 250.0 ms | 0.652 | 4.21 W |
+| 4. v3 daemon (4 processes) + TensorRT INT8 | 15.0 | 16.6 ms | 0.00% (0 of 2,423) | 250.0 ms | 0.651 | 4.14 W |
+
+* **Live FPS is set by the camera, not the software.** No run ever replaced a waiting frame, so inference always waited for the camera, which delivers about 15-17 FPS indoors. Fed the 30 FPS sidewalk test video instead, the INT8 daemon ran at **29.3 FPS** with real sidewalk content (`evidence/2026-11-27/runs/step5_detect/`).
+* **TensorRT halves inference time** (32.1 ms to 16.6 ms), cuts GPU load from 31% to 10% and saves about 0.7 W, for a 0.008 drop in mAP50.
+* **The sensor fix holds.** v1 drops about 35% of the 250 ms records with a 384 ms gap (the same in July, November 22 and November 27); v2 and the daemon drop none in 10-minute runs.
+* **Storage and privacy:** the detection run stored 2,636 detections (all four classes) and 67 images, with people blurred in the storage process (about 67 ms per image, off the live loop). The data folder is `drwx------`, and the sync tool exported every unsynced row and marked it `synced = 1`.
+* GPS coordinates in the published logs are set to 0 for privacy; every other value is as recorded.
+
+### What was added
+```text
+src/
+├── live_detection_and_sensor.py   # v2: separate 250 ms sensor process, signed int16 angles, reconnect, MJPG camera mode
+├── s4a_daemon.py                  # v3: camera / sensor / inference / storage processes, SQLite with a synced column
+├── baseline_v1/                   # the original July script + FPS/power logging only (lines marked [baseline instrumentation])
+├── tools/                         # summarize_run.py (Golden Table row), sync_upload.py, tilt_test.py, make_test_video.py
+└── tests/                         # runs v2 and the daemon without the Jetson (simulated sensor, stand-in model)
+models/yolov8n.pt                  # COCO model used only to find and blur people
+docs/jetson/                       # RERUN.txt (exact commands), RUN_SHEET.txt, PYTORCH_SETUP.txt (Jetson torch/TensorRT setup)
+evidence/2026-11-27/               # terminal logs and per-run CSV/TXT files behind the Golden Table
+```
+
+### Running the daemon (from the repository root)
+```bash
+python3 src/s4a_daemon.py --model models/best.pt --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --duration 600 --output-dir runs/daemon
+python3 src/tools/summarize_run.py runs/daemon --label "daemon run"
+python3 src/tools/sync_upload.py --db runs/daemon/s4a.db --status
+```
+TensorRT engines are built on the Jetson itself (`yolo export model=models/best.pt format=engine half=True imgsz=416`, or `int8=True` with a calibration set); see `docs/jetson/RUN_SHEET.txt`. Tests: `cd src && python tests/test_daemon.py` (also `test_detection.py`, `test_sensor.py`).
