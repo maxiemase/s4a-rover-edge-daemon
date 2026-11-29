@@ -1,0 +1,10 @@
+Run folder: runs/step5_fp16
+  Run used:       20261127_132005 (longest; also in folder: 20261127_115925)
+  Vision FPS:     15.01 (lowest 5 s window 14.99, 117 windows, warm-up left out)
+  Inference:      17.8 ms
+  IMU drop rate:  0.00% (0 of 2423 dropped, read mode: single 25-register read)
+  Poll gap:       250.0 ms
+  Power (VDD_IN): 4.21 W average, 5.41 W peak; GPU load 11%, peak temperature 48.9 C
+
+Golden Table row (Vision FPS | Infer ms | IMU drop | Poll gap ms | Val mAP50 | Power W):
+  3. Multi-Process + TensorRT FP16 | 15.0 | 17.8 | 0.00% | 250.0 | (from yolo val) | 4.21

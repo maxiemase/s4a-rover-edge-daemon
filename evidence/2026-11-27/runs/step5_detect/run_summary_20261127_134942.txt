@@ -1,0 +1,7 @@
+v3 daemon run: 145.9 s, model models/best_int8.engine
+  Average FPS:            29.30 (4275 frames processed)
+  Average inference time: 18.9 ms
+  Camera frames:          4290 read, 15 replaced by a newer frame
+  Detections stored:      2636 rows, 67 images (blurring 67 ms per image, in the storage worker)
+  Sensor records stored:  606
+  Database:               runs/step5_detect/s4a.db

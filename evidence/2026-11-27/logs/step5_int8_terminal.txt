@@ -1,0 +1,27 @@
+Logging power/thermals to runs/step5_int8/tegrastats_20261127_133540.txt
+Loading model: models/best_int8.engine
+WARNING ⚠️ Unable to automatically guess model task, assuming 'task=detect'. Explicitly define task for your model, i.e. 'task=detect', 'segment', 'classify', 'pose', 'obb' or 'semantic'.
+Loading models/best_int8.engine for TensorRT inference...
+[11/27/2026-13:35:45] [TRT] [I] Loaded engine size: 4 MiB
+[11/27/2026-13:35:45] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[11/27/2026-13:35:45] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +0, GPU +3, now: CPU 0, GPU 6 (MiB)
+Camera mode: 640x480 MJPG @ 30 FPS (requested 640x480@30:MJPG)
+Connected to sensor on /dev/ttyUSB0 @ 9600 baud
+Sensor run: 605.6 s, 2423 expected 250 ms records
+  OK:               2423
+  STALE (no reply): 0
+  NO_SENSOR:        0
+  Missed slots:     0
+  Dropped:          0 (0.00%)
+  Read mode:        single 25-register read
+  Poll gap (OK):    average 250.0 ms, longest 251 ms
+Workers running: camera (pid 9612), sensor (pid 9575), inference (pid 9576), storage (pid 9574)
+Starting detection. Press Ctrl+C (or 'q' in the window) to stop.
+v3 daemon run: 600.1 s, model models/best_int8.engine
+  Average FPS:            14.99 (8996 frames processed)
+  Average inference time: 16.6 ms
+  Camera frames:          8996 read, 0 replaced by a newer frame
+  Detections stored:      13 rows, 4 images (blurring 68 ms per image, in the storage worker)
+  Sensor records stored:  2423
+  Database:               runs/step5_int8/s4a.db
+Finished.

@@ -1,0 +1,14 @@
+6:  1. Camera Capture   reads frames and puts each one in a bounded queue (maxsize=1). If inference is busy,
+14:  4. Storage          the only process that writes to disk: SQLite (with a synced column for the offline sync
+16:                      images (outside the live loop) and keeps the data folder private (chmod 700).
+24:The same tools work on it as on v2: tools/summarize_run.py, and tools/sync_upload.py for the synced column.
+64:def camera_process(source, frame_q, shared, stats, stop_event, camera_done):
+108:def inference_process(a, frame_q, store_q, stats, stop_event, ready_event, camera_done):
+191:    angvel_z REAL, angle_x REAL, angle_y REAL, angle_z REAL, ada_flag TEXT, synced INTEGER NOT NULL DEFAULT 0);
+195:    synced INTEGER NOT NULL DEFAULT 0);
+196:CREATE INDEX IF NOT EXISTS sensor_unsynced ON sensor_records (synced);
+197:CREATE INDEX IF NOT EXISTS detections_unsynced ON detections (synced);
+212:def storage_process(a, store_q, stats):
+295:    os.chmod(args.output_dir, 0o700)  # Data folder readable only by the project account (no effect on Windows)
+307:    frame_q = ctx.Queue(maxsize=1)  # Newest frame only
+315:        sensor = ctx.Process(target=v2.sensor_process, name="sensor", args=(

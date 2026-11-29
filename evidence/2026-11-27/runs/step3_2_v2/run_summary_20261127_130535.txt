@@ -1,0 +1,5 @@
+Detection run: 593.6 s, 10058 frames
+  Average FPS:            16.94
+  Average inference time: 32.1 ms
+  Model:                  models/best.pt
+  Privacy blurring:       OFF

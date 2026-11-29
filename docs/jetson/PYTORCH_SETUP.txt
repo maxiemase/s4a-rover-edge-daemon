@@ -1,0 +1,132 @@
+SIDEWALKS4ALL - INSTALL THE RIGHT PYTORCH ON THE JETSON (do this BEFORE Step 3)
+==========================================================================
+Why: the PyTorch that is on the Jetson now (torch 2.12.1+cu130) was made for CUDA 13.0, so it cannot use
+the Jetson's GPU (it prints "CUDA False" and "driver is too old"). With it, every FPS number would be
+measured on the CPU and would be wrong. This Jetson has JetPack 6.2 (L4T R36.4.7, CUDA 12.6), so it
+needs the special Jetson build of PyTorch.
+
+Source of these commands: the official Ultralytics NVIDIA Jetson guide, JetPack 6 section
+(https://docs.ultralytics.com/guides/nvidia-jetson/).
+
+Before you start
+  - The Jetson needs internet for this.
+  - Run ONE line at a time. Wait for each to finish before the next.
+  - "sudo" lines ask for your Jetson password. Type it (nothing shows while typing) and press Enter.
+  - To paste into the terminal: Ctrl+Shift+V (or right-click > Paste). Ctrl+V does not work there.
+  - Open a terminal in the kit folder first:
+      cd ~/Downloads/jetson_transfer
+
+
+STEP A - Remove the wrong PyTorch
+---------------------------------
+  pip3 uninstall -y torch torchvision
+
+  Run it a second time. It should then say "Skipping torch as it is not installed" (that is good).
+  pip3 uninstall -y torch torchvision
+
+
+STEP B - Install the Jetson PyTorch (torch 2.10.0) and torchvision (0.25.0)
+---------------------------------------------------------------------------
+  pip3 install https://github.com/ultralytics/assets/releases/download/v0.0.0/torch-2.10.0-cp310-cp310-linux_aarch64.whl
+
+  pip3 install https://github.com/ultralytics/assets/releases/download/v0.0.0/torchvision-0.25.0-cp310-cp310-linux_aarch64.whl
+
+
+STEP C - Install cuDSS (this PyTorch needs it)
+----------------------------------------------
+  wget https://developer.download.nvidia.com/compute/cudss/0.7.1/local_installers/cudss-local-tegra-repo-ubuntu2204-0.7.1_0.7.1-1_arm64.deb
+
+  sudo dpkg -i cudss-local-tegra-repo-ubuntu2204-0.7.1_0.7.1-1_arm64.deb
+
+  sudo cp /var/cudss-local-tegra-repo-ubuntu2204-0.7.1/cudss-*-keyring.gpg /usr/share/keyrings/
+
+  sudo apt-get update
+
+  sudo apt-get -y install cudss
+
+
+STEP D - Check that it worked
+-----------------------------
+  python3 -c "import torch; print('torch', torch.__version__, '| CUDA', torch.cuda.is_available(), '|', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no GPU')"
+
+  GOOD:  torch 2.10.0 | CUDA True | Orin
+  BAD:   CUDA False, or an error -> take a photo of the whole screen and send it.
+
+  Then check TensorRT (needed for Step 4, the FP16/INT8 export):
+  python3 -c "import tensorrt; print('TensorRT', tensorrt.__version__)"
+
+  If it says "No module named tensorrt":
+    sudo apt-get install -y python3-libnvinfer python3-libnvinfer-dev
+  and run the TensorRT check again.
+
+  Last, check the other packages the scripts need:
+  python3 -c "import ultralytics, cv2, numpy, serial; print('ultralytics', ultralytics.__version__, '| opencv', cv2.__version__, '| numpy', numpy.__version__, '| pyserial OK')"
+
+  If it says "No module named serial":
+    pip3 install pyserial
+
+
+STEP E - Packages for the TensorRT export (Step 4 of RUN_SHEET.txt)
+--------------------------------------------------------------------
+  yolo export first makes an ONNX file, then the TensorRT engine. Ultralytics tries to install these
+  by itself and fails on the Jetson ("No module named 'onnx'", "onnxruntime-gpu ... from versions: none"),
+  because PyPI has no Jetson build of onnxruntime-gpu. Install them by hand, one line at a time.
+  The Jetson's own matplotlib only works with numpy 1.x, so numpy must stay at 1.26 and onnx/ml_dtypes
+  are pinned to versions that still support numpy 1.x (newer ml_dtypes 0.7 needs numpy 2 and crashes
+  with "compiled against NumPy C-API version 0x12" / "_ARRAY_API not found").
+
+  1) Jetson onnxruntime-gpu (official Ultralytics Jetson wheel):
+  pip3 install https://github.com/ultralytics/assets/releases/download/v0.0.0/onnxruntime_gpu-1.23.0-cp310-cp310-linux_aarch64.whl
+
+  2) Put numpy back to 1.x (the line above upgrades it to 2.x):
+  pip3 install "numpy<2"
+
+  3) onnx and ml_dtypes versions that work with numpy 1.26, plus onnxslim:
+  pip3 install "onnx==1.17.0" "ml_dtypes==0.5.1" "onnxslim>=0.1.82"
+
+  pip may print a red "dependency resolver" message (opencv-python or onnxruntime "requires numpy>=2").
+  Ignore it: those modules still run on numpy 1.26.
+
+  Check (must print versions, numpy 1.26.x, and CUDA True, with no error):
+  python3 -c "import matplotlib.pyplot, ml_dtypes, onnx, onnxslim, onnxruntime, numpy, cv2, torch; print('onnx', onnx.__version__, '| ml_dtypes', ml_dtypes.__version__, '| ort', onnxruntime.__version__, '| numpy', numpy.__version__, '| CUDA', torch.cuda.is_available())"
+
+  If any later pip install moves numpy back to 2.x, run  pip3 install "numpy<2"  again.
+  If only onnxslim fails to import, add  simplify=False  to the export line (it skips that step).
+
+  Then run the Step 4 export line again. The ONNX/onnxruntime warnings should be gone.
+
+
+IMPORTANT - do NOT do these afterwards
+--------------------------------------
+  - Do NOT run "pip3 install ultralytics" or "pip3 install -U ultralytics". It reinstalls the wrong PyTorch.
+    If ultralytics ever has to be reinstalled, use:
+      pip3 install -U ultralytics --no-deps
+  - Do NOT run "pip3 install torch" (that also brings back the wrong one).
+
+
+IF SOMETHING FAILS
+------------------
+  - Error mentioning "libcublas.so.13" when importing torch: this torch version does not fit this exact
+    JetPack. Do not try other versions on your own; send a photo of the error, and a photo of the output of:
+      cat /etc/nv_tegra_release
+  - "No space left on device": free some space (for example delete old files in ~/Downloads) and retry.
+  - The download hangs or fails: check the Wi-Fi/internet and run the same line again.
+
+
+WHEN IT WORKS
+-------------
+  1. Check the camera shows up (it must list /dev/video0 or similar):
+       ls /dev/video*
+     If nothing: unplug the USB camera, plug it into another USB port, wait 5 s, and check again.
+     If still nothing, run  lsusb  and send a photo.
+  2. Rerun the Step 0 setup check from RUN_SHEET.txt, so logs/step0_setup.txt shows "CUDA True".
+  3. Continue with Step 3.1 in RUN_SHEET.txt.
+
+
+NO "|" KEY ON THE KEYBOARD?
+---------------------------
+  Commands in RUN_SHEET.txt that contain "|" can be copied from the file (select, Ctrl+C in the text
+  editor, then Ctrl+Shift+V in the terminal). Or run them without "|" like this (shows the output AND
+  saves it):
+    script -q -c "python3 tools/tilt_test.py --port /dev/ttyUSB0 --baud 9600 --seconds 40" logs/step2_tilt_terminal.txt
+  That is: put everything before the "|" inside script -q -c "...", and the log file name at the end.
