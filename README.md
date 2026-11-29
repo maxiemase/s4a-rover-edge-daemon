@@ -1,7 +1,7 @@
 # s4a-rover-edge-daemon
 ### Sidewalks4All: Autonomous Onboard Rover Edge Telemetry & Vision Daemon
 **University of Evansville — School of Engineering & Computer Science**  
-**Senior Design Capstone (CS 495 / CS 497)**  
+**Senior Design Capstone (CS 495)**  
 *Student Researcher: Rustambek Shodiyev | Faculty Advisor: Dr. Maxwell Omwenga*
 
 ---
