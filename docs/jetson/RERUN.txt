@@ -125,3 +125,37 @@ D) PACK AND SEND
 
   Last item on the guide's checklist (not on the Jetson): upload the Step 1 files to Blackboard:
     Sidewalks4All_Requirements_Document.pdf  and  Sidewalks4All_System_Architecture.pdf
+
+
+=====================================================================================
+DEC 2026 ADD-ON (Dr. O's "Code, Physics & Math Review"): about 10 minutes on the Jetson
+=====================================================================================
+FIRST copy the new files in (same as last time: unzip, then copy INTO jetson_transfer):
+  cp -r ~/Downloads/jetson_update_2026-11-30/. ~/Downloads/jetson_transfer/
+  cd ~/Downloads/jetson_transfer
+  grep -c "ADA_CROSS_DEG" live_detection_and_sensor.py        (must print 2 or more)
+  ls s4a-daemon.service                                        (must exist)
+
+E) CABLE UNPLUG, 45 seconds (review Item 5)
+  fuser -k /dev/video0; sleep 3
+  timeout -s INT 45 python3 live_detection_and_sensor.py --model models/best.pt --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --no-blur --output-dir runs/step3_2_unplug 2>&1 | tee -i logs/step3_2_unplug_terminal.txt
+  When "Connected to sensor" has printed and about 15 s have passed: UNPLUG the USB-RS485 cable,
+  count 3 seconds, PLUG IT BACK IN. Then just wait; it stops by itself at 45 s.
+  GOOD: the terminal shows "Sensor disconnected ... (retrying)", then "Connected to sensor" again,
+        and the summary at the end shows NO_SENSOR: 12 or more (not 0).
+  If NO_SENSOR is 0, the cable you pulled was not the sensor cable: run it again.
+
+F) SERVICE PROOF (review Item 4, NFR-6): starts by itself and restarts after a crash
+  sudo cp s4a-daemon.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl start s4a-daemon
+  sleep 20; systemctl status s4a-daemon --no-pager | tee logs/service_status_1.txt
+  sudo pkill -9 -f s4a_daemon.py              (simulates a crash)
+  sleep 10; systemctl status s4a-daemon --no-pager | tee logs/service_status_2.txt
+  journalctl -u s4a-daemon --no-pager -n 60 | tee logs/service_journal.txt
+  sudo systemctl stop s4a-daemon              (IMPORTANT: stop it, it holds the camera and sensor)
+  GOOD: both status files say "active (running)" with DIFFERENT "Main PID" numbers.
+  (To start it at every boot later: sudo systemctl enable s4a-daemon. Not needed for the evidence.)
+
+G) PACK AND SEND
+  tar czf s4a_evidence_review_$(date +%F).tar.gz logs/step3_2_unplug_terminal.txt logs/service_*.txt runs/step3_2_unplug

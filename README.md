@@ -102,7 +102,14 @@ All three milestones above are implemented and were measured on the rover's Jets
 * **TensorRT halves inference time** (32.1 ms to 16.6 ms), cuts GPU load from 31% to 10% and saves about 0.7 W, for a 0.008 drop in mAP50.
 * **The sensor fix holds.** v1 drops about 35% of the 250 ms records with a 384 ms gap (the same in July, November 22 and November 27); v2 and the daemon drop none in 10-minute runs.
 * **Storage and privacy:** the detection run stored 2,636 detections (all four classes) and 67 images, with people blurred in the storage process (about 67 ms per image, off the live loop). The data folder is `drwx------`, and the sync tool exported every unsynced row and marked it `synced = 1`.
-* GPS coordinates in the published logs are set to 0 for privacy; every other value is as recorded.
+* GPS had a real fix in every run. Because the bench tests ran at a private location (not on a sidewalk), the published Lat/Lon are rounded to 2 decimals (about 1 km); every other value is as recorded. The Nov 27 `ADA_Flags` column was computed with the old 2.0/4.0 degree limits (the bench read OK under both).
+
+### Code, physics and math review (November 30, 2026)
+* **ADA limits in percent grade.** `get_ada_flag()` now uses atan(2%) = 1.146 deg (cross slope) and atan(5%) = 2.862 deg (running slope), plus the 0.30 deg digital-level tolerance (1.45 / 3.16 deg), instead of 2.0 / 4.0 deg, which only flagged slopes above 3.49% and 6.99%. Every active flag is kept (`High Cross Slope|Vertical Shock`), and the sensor log adds `RunningGrade(%)` and `CrossGrade(%)` (tan(angle) x 100).
+* **Vertical vibration.** A 1 s RMS of vertical acceleration around 1 g (`AccelZ_RMS(g)`) is logged. At 4 Hz a single reading can miss the ~20 ms impact of a 1/4-inch lip (Nyquist), so 250 ms polling measures slope and overall roughness; detecting individual lips needs a 100 Hz+ IMU or depth sensing.
+* **GPS in meters.** `GpsFilter` gates fixes by distance in meters (`gps_distance_m`, equirectangular on a 6,371 km sphere: 5 km jump limit, 8 m consistency), averages the last 4 fixes (1 s) and logs the spread as `GpsErr(m)`, so it behaves the same at any latitude.
+* **Service and map export.** `docs/jetson/s4a-daemon.service` runs the daemon at boot and restarts it after a crash (NFR-6). `sync_upload.py --geojson defects.geojson` writes every located detection as a GeoJSON FeatureCollection, most severe first, for QGIS or the map dashboard (FR-6).
+* Databases from older runs are upgraded in place with the new columns. Tests: `src/tests/test_sensor.py` (14 checks) and `test_daemon.py` (11 checks, including the GeoJSON export and the database upgrade).
 
 ### What was added
 ```text
@@ -121,6 +128,6 @@ evidence/2026-11-27/               # terminal logs and per-run CSV/TXT files beh
 ```bash
 python3 src/s4a_daemon.py --model models/best.pt --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --duration 600 --output-dir runs/daemon
 python3 src/tools/summarize_run.py runs/daemon --label "daemon run"
-python3 src/tools/sync_upload.py --db runs/daemon/s4a.db --status
+python3 src/tools/sync_upload.py --db runs/daemon/s4a.db --status --geojson runs/daemon/defects.geojson
 ```
 TensorRT engines are built on the Jetson itself (`yolo export model=models/best.pt format=engine half=True imgsz=416`, or `int8=True` with a calibration set); see `docs/jetson/RUN_SHEET.txt`. Tests: `cd src && python tests/test_daemon.py` (also `test_detection.py`, `test_sensor.py`).
