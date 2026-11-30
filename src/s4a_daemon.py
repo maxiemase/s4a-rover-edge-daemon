@@ -188,7 +188,8 @@ def inference_process(a, frame_q, store_q, stats, stop_event, ready_event, camer
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sensor_records (
     run_id TEXT, seq INTEGER, timestamp TEXT, mono REAL, status TEXT, lat REAL, lon REAL, accel_z REAL,
-    angvel_z REAL, angle_x REAL, angle_y REAL, angle_z REAL, ada_flag TEXT, synced INTEGER NOT NULL DEFAULT 0);
+    angvel_z REAL, angle_x REAL, angle_y REAL, angle_z REAL, ada_flag TEXT, synced INTEGER NOT NULL DEFAULT 0,
+    running_grade_pct REAL, cross_grade_pct REAL, accel_z_rms REAL, gps_err_m REAL);
 CREATE TABLE IF NOT EXISTS detections (
     run_id TEXT, timestamp TEXT, mono REAL, frame INTEGER, class TEXT, conf REAL, lat REAL, lon REAL,
     angle_x REAL, angle_y REAL, accel_z REAL, ada_flag TEXT, sensor_age_ms REAL, bbox TEXT, image TEXT,
@@ -196,6 +197,17 @@ CREATE TABLE IF NOT EXISTS detections (
 CREATE INDEX IF NOT EXISTS sensor_unsynced ON sensor_records (synced);
 CREATE INDEX IF NOT EXISTS detections_unsynced ON detections (synced);
 """
+SENSOR_COLUMNS = ("run_id, seq, timestamp, mono, status, lat, lon, accel_z, angvel_z, angle_x, angle_y, angle_z, "
+                  "ada_flag, running_grade_pct, cross_grade_pct, accel_z_rms, gps_err_m")
+NEW_SENSOR_COLUMNS = ("running_grade_pct", "cross_grade_pct", "accel_z_rms", "gps_err_m")
+
+
+def migrate(db):
+    """Adds the columns introduced after Nov 27 to a database made by an older version (same folder reused)."""
+    have = {row[1] for row in db.execute("PRAGMA table_info(sensor_records)")}
+    for col in NEW_SENSOR_COLUMNS:
+        if col not in have:
+            db.execute(f"ALTER TABLE sensor_records ADD COLUMN {col} REAL")
 
 
 def num(text):
@@ -221,6 +233,7 @@ def storage_process(a, store_q, stats):
     db.execute("PRAGMA journal_mode=WAL")    # Readers (the sync tool) never block the writer
     db.execute("PRAGMA synchronous=FULL")    # Each commit is on disk before the next one starts
     db.executescript(SCHEMA)
+    migrate(db)
     sensor_csv = v2.DurableCsv(out_path("sensor_continuous"), v2.SENSOR_HEADER)
     det_csv = v2.DurableCsv(out_path("log"), DETECTION_HEADER)
     perf_csv = v2.DurableCsv(out_path("perf"), PERF_HEADER)
@@ -251,9 +264,11 @@ def storage_process(a, store_q, stats):
                 if kind == 'sensor':
                     r = msg[1]
                     sensor_csv.writerow(r)
-                    db.execute("INSERT INTO sensor_records VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+                    db.execute(f"INSERT INTO sensor_records ({SENSOR_COLUMNS}) "
+                               f"VALUES ({','.join('?' * 17)})",
                                (a['ts'], r[0], r[1], num(r[2]), r[3], num(r[4]), num(r[5]), num(r[6]), num(r[7]),
-                                num(r[8]), num(r[9]), num(r[10]), r[11]))
+                                num(r[8]), num(r[9]), num(r[10]), r[11], num(r[12]), num(r[13]), num(r[14]),
+                                num(r[15])))
                     add(stats, SENSOR_ROWS)
                 elif kind == 'det':
                     rows, frame, image_name, drawn = msg[1:]

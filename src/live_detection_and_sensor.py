@@ -47,12 +47,22 @@ BLOCK_COUNT = 25
 SPLIT_BLOCKS = ((0x34, 12), (0x49, 4))
 BLOCK_FAILS_BEFORE_SPLIT = 8
 
-SMOOTH_LEN = 4  # Moving average over 4 x 250 ms = 1 s
+SMOOTH_LEN = 4  # Moving average over 4 x 250 ms = 1 s (angles, vertical vibration RMS, GPS position)
 
-# GPS filter: a first fix, or a jump > GPS_JUMP_DEG (~5 km), is only accepted once the new position
-# has stayed self-consistent (within ~10 m from tick to tick) for GPS_CONFIRM_S
-GPS_JUMP_DEG = 0.05
-GPS_CONSISTENT_DEG = 0.0001
+# ADA / PROWAG limits are percent grades (G = tan(angle) x 100), not degrees:
+#   cross slope 2% -> atan(0.02) = 1.146 deg, running slope 5% -> atan(0.05) = 2.862 deg.
+# Plus 0.30 deg for the tolerance of the digital level used to check the sensor (desk tilt test):
+ADA_LEVEL_TOL_DEG = 0.30
+ADA_CROSS_DEG = math.degrees(math.atan(0.02)) + ADA_LEVEL_TOL_DEG  # 1.45 deg
+ADA_RUN_DEG = math.degrees(math.atan(0.05)) + ADA_LEVEL_TOL_DEG    # 3.16 deg
+SHOCK_HIGH_G, SHOCK_LOW_G = 1.35, 0.65  # Instantaneous vertical acceleration outside this band = shock
+
+# GPS filter, in meters so it behaves the same at any latitude (1 deg of longitude is 111 km at the
+# equator but about 88 km in Evansville). A first fix, or a jump > GPS_MAX_JUMP_M, is only accepted once
+# the new position has stayed within GPS_CONSISTENT_M from tick to tick for GPS_CONFIRM_S.
+EARTH_RADIUS_M = 6371000.0
+GPS_MAX_JUMP_M = 5000.0
+GPS_CONSISTENT_M = 8.0
 GPS_CONFIRM_S = 2.0
 
 FSYNC_INTERVAL_S = 1.0  # Worst-case log loss on a power cut
@@ -61,11 +71,12 @@ PERF_INTERVAL_S = 5.0   # How often FPS / inference time are written to the perf
 # Latest sensor state, shared between the sensor process and the detection process
 FIELDS = ['lat', 'lon', 'angle_x', 'angle_y', 'angle_z',
           'accel_x', 'accel_y', 'accel_z', 'angvel_x', 'angvel_y', 'angvel_z',
-          'raw_x', 'raw_y', 'tare_x', 'tare_y', 'last_ok_mono']
+          'raw_x', 'raw_y', 'tare_x', 'tare_y', 'last_ok_mono', 'accel_z_rms', 'gps_err_m']
 IDX = {name: i for i, name in enumerate(FIELDS)}
 
 SENSOR_HEADER = ["Seq", "Timestamp", "Monotonic", "Status", "Lat", "Lon", "VerticalAccelZ(g)", "AngVelZ(deg/s)",
-                 "AngleX(RunningSlope)", "AngleY(CrossSlope)", "AngleZ(Heading)", "ADA_Flags"]
+                 "AngleX(RunningSlope)", "AngleY(CrossSlope)", "AngleZ(Heading)", "ADA_Flags",
+                 "RunningGrade(%)", "CrossGrade(%)", "AccelZ_RMS(g)", "GpsErr(m)"]
 DETECTION_HEADER = ["Timestamp", "Monotonic", "Frame", "Class", "Conf", "Lat", "Lon", "AngleX(RunningSlope)",
                     "AngleY(CrossSlope)", "VerticalAccelZ(g)", "ADA_Flags", "SensorAge(ms)", "BBox(x1,y1,x2,y2)"]
 PERF_HEADER = ["Timestamp", "Monotonic", "Frames", "FPS", "AvgInferenceMs", "AvgBlurMs", "AvgLoopMs", "TotalFrames"]
@@ -193,49 +204,76 @@ def nmea_to_decimal(low, high):
     return degrees + (nmea - degrees * 100) / 60.0
 
 
+def gps_distance_m(lat1, lon1, lat2, lon2):
+    """Distance in meters (equirectangular approximation on a spherical Earth; within 0.1% of the
+    great-circle distance for the short hops between 250 ms fixes, at any latitude)."""
+    phi = math.radians((lat1 + lat2) * 0.5)
+    dx = math.radians(lon2 - lon1) * EARTH_RADIUS_M * math.cos(phi)
+    dy = math.radians(lat2 - lat1) * EARTH_RADIUS_M
+    return math.hypot(dx, dy)
+
+
 class GpsFilter:
     """Blocks bad first fixes and impossible jumps. Unlike the old filter (which needed 3 *identical*
     readings, so a moving rover could get stuck on an old position forever), a candidate position is
-    followed as it moves and accepted once it has stayed self-consistent for GPS_CONFIRM_S."""
+    followed as it moves and accepted once it has stayed self-consistent for GPS_CONFIRM_S.
+    The logged position is the mean of the last SMOOTH_LEN confirmed fixes (1 s), which smooths GNSS
+    jitter; the error estimate is the RMS distance of those fixes from their mean, in meters."""
 
     def __init__(self):
         self.lat = None
         self.lon = None
         self.candidate = None
         self.candidate_since = 0.0
+        self.recent = []
+
+    def _accept(self, lat, lon):
+        self.lat, self.lon = lat, lon
+        self.candidate = None
+        self.recent.append((lat, lon))
+        if len(self.recent) > SMOOTH_LEN:
+            self.recent.pop(0)
 
     def update(self, lat, lon, now):
+        """Returns (lat, lon, error_m); (0, 0, 0) until the first fix is confirmed."""
         valid = not (lat == 0.0 and lon == 0.0) and abs(lat) <= 90.0 and abs(lon) <= 180.0
         if valid:
-            if (self.lat is not None and abs(lat - self.lat) <= GPS_JUMP_DEG
-                    and abs(lon - self.lon) <= GPS_JUMP_DEG):
-                self.lat, self.lon = lat, lon
-                self.candidate = None
-            elif (self.candidate is not None and abs(lat - self.candidate[0]) <= GPS_CONSISTENT_DEG
-                    and abs(lon - self.candidate[1]) <= GPS_CONSISTENT_DEG):
+            if self.lat is not None and gps_distance_m(self.lat, self.lon, lat, lon) <= GPS_MAX_JUMP_M:
+                self._accept(lat, lon)
+            elif (self.candidate is not None
+                  and gps_distance_m(self.candidate[0], self.candidate[1], lat, lon) <= GPS_CONSISTENT_M):
                 self.candidate = (lat, lon)
                 if now - self.candidate_since >= GPS_CONFIRM_S:
-                    self.lat, self.lon = lat, lon
-                    self.candidate = None
+                    self.recent = []  # A confirmed jump starts a new averaging window
+                    self._accept(lat, lon)
             else:
                 self.candidate = (lat, lon)
                 self.candidate_since = now
         if self.lat is None:
-            return 0.0, 0.0  # No confirmed fix yet
-        return self.lat, self.lon
+            return 0.0, 0.0, 0.0  # No confirmed fix yet
+        mean_lat = sum(p[0] for p in self.recent) / len(self.recent)
+        mean_lon = sum(p[1] for p in self.recent) / len(self.recent)
+        err_m = math.sqrt(sum(gps_distance_m(mean_lat, mean_lon, p[0], p[1]) ** 2 for p in self.recent)
+                          / len(self.recent))
+        return mean_lat, mean_lon, err_m
+
+
+def deg_to_grade_pct(deg):
+    """Slope angle in degrees -> percent grade (rise / run x 100), the unit ADA / PROWAG limits use."""
+    return math.tan(math.radians(deg)) * 100.0
 
 
 def get_ada_flag(accel_z, ang_x, ang_y):
-    # ADA Thresholds with noise buffers
-    # X = Running Slope (limit 2.86 deg -> 4.0 deg buffer)
-    # Y = Cross Slope (limit 1.15 deg -> 2.0 deg buffer)
-    if abs(ang_y) > 2.0:
-        return "High Cross Slope"
-    elif abs(ang_x) > 4.0:
-        return "High Running Slope"
-    elif accel_z > 1.5 or accel_z < 0.5:
-        return "Vertical Shock"
-    return "OK"
+    """Every active flag joined with '|' (e.g. 'High Cross Slope|Vertical Shock'), or 'OK'.
+    X = running slope, Y = cross slope (degrees, already smoothed over 1 s and tared)."""
+    flags = []
+    if abs(ang_y) > ADA_CROSS_DEG:
+        flags.append("High Cross Slope")
+    if abs(ang_x) > ADA_RUN_DEG:
+        flags.append("High Running Slope")
+    if accel_z > SHOCK_HIGH_G or accel_z < SHOCK_LOW_G:
+        flags.append("Vertical Shock")
+    return "|".join(flags) if flags else "OK"
 
 
 class QueueSink:
@@ -261,7 +299,7 @@ def sensor_process(port, baudrate, csv_path, summary_path, shared, stop_event, r
     # v2 writes its own CSV; the v3 daemon passes a queue so the storage process writes every record
     log = QueueSink(record_queue, 'sensor') if record_queue is not None else DurableCsv(csv_path, SENSOR_HEADER)
     gps = GpsFilter()
-    hist_x, hist_y = [], []
+    hist_x, hist_y, hist_az = [], [], []
     ser = None
     reported_offline = False
     split = False
@@ -334,8 +372,15 @@ def sensor_process(port, baudrate, csv_path, summary_path, shared, stop_event, r
                 smooth_x = sum(hist_x) / len(hist_x)
                 smooth_y = sum(hist_y) / len(hist_y)
 
-                lat, lon = gps.update(nmea_to_decimal(regs[0x4B], regs[0x4C]),
-                                      nmea_to_decimal(regs[0x49], regs[0x4A]), poll_mono)
+                # 1 s RMS of vertical acceleration around 1 g. At 4 Hz a single sample can miss a 20 ms wheel
+                # impact on a 1/4-inch lip, so this measures overall surface roughness, not individual lips.
+                hist_az.append(s16(0x36) / 32768.0 * 16.0)
+                if len(hist_az) > SMOOTH_LEN:
+                    hist_az.pop(0)
+                accel_z_rms = math.sqrt(sum((az - 1.0) ** 2 for az in hist_az) / len(hist_az))
+
+                lat, lon, gps_err_m = gps.update(nmea_to_decimal(regs[0x4B], regs[0x4C]),
+                                                 nmea_to_decimal(regs[0x49], regs[0x4A]), poll_mono)
 
                 with shared.get_lock():
                     shared[IDX['raw_x']] = smooth_x
@@ -348,6 +393,8 @@ def sensor_process(port, baudrate, csv_path, summary_path, shared, stop_event, r
                         shared[IDX['angvel_' + axis]] = s16(0x37 + i) / 32768.0 * 2000.0
                     shared[IDX['lat']] = lat
                     shared[IDX['lon']] = lon
+                    shared[IDX['accel_z_rms']] = accel_z_rms
+                    shared[IDX['gps_err_m']] = gps_err_m
                     shared[IDX['last_ok_mono']] = poll_mono
                 if last_ok_mono is not None:
                     gap = poll_mono - last_ok_mono
@@ -366,7 +413,9 @@ def sensor_process(port, baudrate, csv_path, summary_path, shared, stop_event, r
             ada_flag = get_ada_flag(d['accel_z'], d['angle_x'], d['angle_y']) if status == 'OK' else ""
             log.writerow([seq, now_str(), f"{poll_mono:.3f}", status, f"{d['lat']:.7f}", f"{d['lon']:.7f}",
                           f"{d['accel_z']:.3f}", f"{d['angvel_z']:.3f}", f"{d['angle_x']:.2f}",
-                          f"{d['angle_y']:.2f}", f"{d['angle_z']:.2f}", ada_flag])
+                          f"{d['angle_y']:.2f}", f"{d['angle_z']:.2f}", ada_flag,
+                          f"{deg_to_grade_pct(d['angle_x']):.2f}", f"{deg_to_grade_pct(d['angle_y']):.2f}",
+                          f"{d['accel_z_rms']:.3f}", f"{d['gps_err_m']:.1f}"])
             log.commit()
     finally:
         log.close()

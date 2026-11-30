@@ -12,6 +12,7 @@ Usage (from the project folder):
 """
 import csv
 import glob
+import json
 import os
 import shutil
 import sqlite3
@@ -23,6 +24,10 @@ import numpy as np
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(TESTS_DIR)
+OLD_SCHEMA = """
+CREATE TABLE sensor_records (run_id TEXT, seq INTEGER, timestamp TEXT, mono REAL, status TEXT, lat REAL, lon REAL,
+    accel_z REAL, angvel_z REAL, angle_x REAL, angle_y REAL, angle_z REAL, ada_flag TEXT, synced INTEGER NOT NULL DEFAULT 0);
+"""
 # yolov8n.pt next to the scripts, or in a models/ folder beside or above them (only its name matters to the stub)
 BLUR_MODEL = next((p for p in (os.path.join(PROJECT_DIR, "yolov8n.pt"), os.path.join(PROJECT_DIR, "models", "yolov8n.pt"),
                                os.path.join(PROJECT_DIR, "..", "models", "yolov8n.pt")) if os.path.exists(p)),
@@ -46,6 +51,12 @@ def main():
         shutil.rmtree(d, ignore_errors=True)
     if not os.path.exists(VIDEO):
         make_video(VIDEO)
+    # Start from a database made by the Nov 27 version (no grade/RMS/GPS-error columns), as happens when a run
+    # folder is reused: the daemon must add the new columns instead of failing on every insert.
+    os.makedirs(RUN_DIR)
+    old = sqlite3.connect(os.path.join(RUN_DIR, "s4a.db"))
+    old.executescript(OLD_SCHEMA)
+    old.close()
 
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.join(TESTS_DIR, "stub"), os.path.join(TESTS_DIR, "stub_serial")]))
     cmd = [sys.executable, os.path.join(PROJECT_DIR, "s4a_daemon.py"), "--model", "stub.pt",
@@ -83,6 +94,25 @@ def main():
         db.close()
     exported = glob.glob(os.path.join(EXPORT_DIR, "*.json"))
 
+    # GeoJSON export (FR-6): give the detections positions and ADA flags, then check order and format
+    new_cols, features = [], []
+    if os.path.exists(db_path):
+        db = sqlite3.connect(db_path)
+        new_cols = [r[1] for r in db.execute("PRAGMA table_info(sensor_records)")]
+        db.execute("UPDATE detections SET lat = 37.97, lon = -87.53, ada_flag = 'OK'")
+        db.execute("UPDATE detections SET ada_flag = 'High Cross Slope|Vertical Shock' "
+                   "WHERE rowid = (SELECT MAX(rowid) FROM detections)")
+        db.execute("UPDATE detections SET lat = 0, lon = 0 WHERE rowid = (SELECT MIN(rowid) FROM detections)")
+        db.commit()
+        db.close()
+    geo_path = os.path.join(EXPORT_DIR, "defects.geojson")
+    geo = subprocess.run([sys.executable, os.path.join(PROJECT_DIR, "tools", "sync_upload.py"), "--db", db_path,
+                          "--geojson", geo_path], capture_output=True, text=True, timeout=60)
+    print(geo.stdout + geo.stderr)
+    if os.path.exists(geo_path):
+        with open(geo_path) as f:
+            features = json.load(f).get("features", [])
+
     s_rows, s_unsynced = counts.get("sensor_records", (0, 0))
     d_rows, d_unsynced = counts.get("detections", (0, 0))
     checks = [
@@ -98,6 +128,13 @@ def main():
         ("saved images blurred where a person is, rest untouched",
          bool(pixelation) and any(p < 15 for p, _ in pixelation) and all(c > 15 for _, c in pixelation),
          ", ".join(f"{p:.0f}/{c:.0f}" for p, c in pixelation[:4]) + " (person/clear area)"),
+        ("old database upgraded with the new columns", all(c in new_cols for c in
+                                                            ("running_grade_pct", "cross_grade_pct", "accel_z_rms", "gps_err_m")), ""),
+        ("GeoJSON: located detections only, [lon, lat], worst first",
+         geo.returncode == 0 and len(features) == d_rows - 1 and features
+         and features[0]["geometry"]["coordinates"] == [-87.53, 37.97]
+         and features[0]["properties"]["ada_flag"] == "High Cross Slope|Vertical Shock",
+         f"{len(features)} of {d_rows} detections"),
         ("sync tool exported and marked every row synced", sync.returncode == 0 and after == {"sensor_records": 0, "detections": 0} and exported,
          f"{len(exported)} files"),
     ]

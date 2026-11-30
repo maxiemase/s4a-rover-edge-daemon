@@ -104,6 +104,25 @@ def main():
         ("reconnected after disconnect", FakeSensor.opened >= 2, f"{FakeSensor.opened} connections"),
         ("summary file written", os.path.exists(summary_path), summary_path),
     ]
+    # Dr. O's review: percent-grade limits, compound flags, vibration RMS, GPS in meters
+    checks += [
+        ("ADA limits are atan(2%) / atan(5%) + 0.30 deg", abs(L.ADA_CROSS_DEG - 1.446) < 0.001
+         and abs(L.ADA_RUN_DEG - 3.162) < 0.001, f"{L.ADA_CROSS_DEG:.3f} / {L.ADA_RUN_DEG:.3f} deg"),
+        ("2.5% cross slope (1.43 deg) not flagged, 2.6% (1.49 deg) flagged",
+         L.get_ada_flag(1.0, 0.0, 1.43) == "OK" and L.get_ada_flag(1.0, 0.0, 1.49) == "High Cross Slope", ""),
+        ("compound violations all kept", L.get_ada_flag(1.5, 3.5, -2.0)
+         == "High Cross Slope|High Running Slope|Vertical Shock", L.get_ada_flag(1.5, 3.5, -2.0)),
+        ("percent grade: 2.862 deg = 5.00%", abs(L.deg_to_grade_pct(2.862) - 5.0) < 0.01,
+         f"{L.deg_to_grade_pct(2.862):.3f}%"),
+        ("GPS distance: 0.001 deg of latitude = 111.2 m", abs(L.gps_distance_m(37.96, -87.17, 37.961, -87.17)
+                                                            - 111.19) < 0.1, ""),
+        ("GPS distance: 0.001 deg of longitude at 37.96 N = 87.7 m",
+         abs(L.gps_distance_m(37.96, -87.17, 37.96, -87.169) - 87.69) < 0.1, ""),
+        ("new columns logged (grades, AccelZ RMS ~0 at rest, GPS error)",
+         all(k in rows[0] for k in ("RunningGrade(%)", "CrossGrade(%)", "AccelZ_RMS(g)", "GpsErr(m)"))
+         and all(float(r["AccelZ_RMS(g)"]) < 0.01 for r in rows if r["Status"] == "OK"),
+         f"cross grade {fixes[-1]['CrossGrade(%)'] if fixes else '?'}%, GPS error {fixes[-1]['GpsErr(m)'] if fixes else '?'} m"),
+    ]
     if SPLIT_ONLY:
         checks.append(("fell back to two smaller reads", "split" in open(summary_path).read(), ""))
 
