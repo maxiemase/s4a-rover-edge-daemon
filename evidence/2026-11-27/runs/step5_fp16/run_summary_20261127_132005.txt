@@ -1,0 +1,7 @@
+v3 daemon run: 600.1 s, model models/best_fp16.engine
+  Average FPS:            14.98 (8990 frames processed)
+  Average inference time: 17.8 ms
+  Camera frames:          8990 read, 0 replaced by a newer frame
+  Detections stored:      0 rows, 0 images
+  Sensor records stored:  2423
+  Database:               runs/step5_fp16/s4a.db

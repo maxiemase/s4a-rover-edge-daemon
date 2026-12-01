@@ -1,0 +1,10 @@
+Run folder: runs/step5_int8
+  Run used:       20261127_133540 (longest; also in folder: 20261127_121043)
+  Vision FPS:     15.00 (lowest 5 s window 14.99, 118 windows, warm-up left out)
+  Inference:      16.6 ms
+  IMU drop rate:  0.00% (0 of 2423 dropped, read mode: single 25-register read)
+  Poll gap:       250.0 ms
+  Power (VDD_IN): 4.14 W average, 5.45 W peak; GPU load 10%, peak temperature 48.8 C
+
+Golden Table row (Vision FPS | Infer ms | IMU drop | Poll gap ms | Val mAP50 | Power W):
+  4. Multi-Process + TensorRT INT8 | 15.0 | 16.6 | 0.00% | 250.0 | (from yolo val) | 4.14

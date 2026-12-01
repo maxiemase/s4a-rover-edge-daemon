@@ -1,0 +1,10 @@
+Run folder: runs/step3_2_v2
+  Run used:       20261127_130535 (longest; also in folder: 20261127_114606, 20261127_114745)
+  Vision FPS:     17.01 (lowest 5 s window 15.00, 116 windows, warm-up left out)
+  Inference:      32.1 ms
+  IMU drop rate:  0.00% (0 of 2398 dropped, read mode: single 25-register read)
+  Poll gap:       250.0 ms
+  Power (VDD_IN): 4.84 W average, 5.45 W peak; GPU load 31%, peak temperature 50.2 C
+
+Golden Table row (Vision FPS | Infer ms | IMU drop | Poll gap ms | Val mAP50 | Power W):
+  2. Revised v2 (Async Sensor + PyTorch FP32) | 17.0 | 32.1 | 0.00% | 250.0 | (from yolo val) | 4.84

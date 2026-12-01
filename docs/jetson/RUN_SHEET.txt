@@ -1,0 +1,172 @@
+SIDEWALKS4ALL - JETSON LAB RUN SHEET (Final Sprint Guide, Steps 2, 3, 4 and 5)
+=========================================================================
+>>> FOR THE FINAL RERUN, START WITH RERUN.txt (camera fix, order of runs, detection run). <<<
+Model is FROZEN: models/best.pt (the original, mAP50 0.652, imgsz 416). Do not use any other model.
+Every command below saves its terminal output in logs/ and its data files in runs/. Those two folders
+are the evidence for the Revised Prototype Evidence Report.
+
+Copy the whole jetson_transfer folder to the Jetson, e.g.  scp -r jetson_transfer <user>@<jetson-ip>:~/s4a
+Then on the Jetson:  cd ~/s4a  &&  mkdir -p logs runs
+
+What is in the folder
+  live_detection_and_sensor.py           v2 script (separate 250 ms sensor process)
+  s4a_daemon.py                          v3: four separate processes + SQLite storage (Step 5)
+  tools/sync_upload.py                   offline sync: uploads or exports rows where synced = 0
+  baseline_v1/live_detection_and_sensor_v1.py
+                                         ORIGINAL July script + FPS/latency logging only (Step 3.1)
+  tools/tilt_test.py                     Step 2 desk tilt test
+  tools/summarize_run.py                 turns a run folder into one Golden Table row
+  models/best.pt                         frozen baseline model
+  models/yolov8n.pt                      privacy-blur model (not used in the benchmark runs)
+  calib/                                 294 Evansville val images, used ONLY for INT8 calibration
+  eval143/                               the 143 test images best.pt was scored on, used ONLY for yolo val
+  (Calibration and evaluation use different images, so the INT8 accuracy is not flattered.)
+
+
+STEP 0 - Setup checks (5 min)                                       save: logs/step0_setup.txt
+----------------------------------------------------------------------------------------------
+  { date; cat /etc/nv_tegra_release; sudo nvpmodel -q; python3 --version;
+    python3 -c "import torch, ultralytics, cv2; print('torch', torch.__version__, 'CUDA', torch.cuda.is_available(), '| ultralytics', ultralytics.__version__, '| opencv', cv2.__version__)";
+    ls /dev/ttyUSB* /dev/video*; } 2>&1 | tee logs/step0_setup.txt
+
+  - CUDA must print True. If not, torch is the wrong build: stop and follow PYTORCH_SETUP.txt first.
+  - If pyserial is missing:  pip3 install pyserial
+  - Do NOT run a plain "pip install ultralytics": it can replace the Jetson's CUDA torch with a CPU one.
+    If ultralytics is missing or too old:  pip3 install -U ultralytics --no-deps
+  - "permission denied" on /dev/ttyUSB0:  sudo usermod -aG dialout $USER  (then log out and in)
+  - Note the power mode from nvpmodel (e.g. 15W or MAXN) and do NOT change it between runs.
+  - Close other programs. Every benchmark run uses --no-display so the window does not cost FPS.
+
+
+STEP 2 - Signed 16-bit check + desk tilt test (10 min)              save: logs/step2_*.txt
+----------------------------------------------------------------------------------------------
+  Code evidence (the to_int16 conversion and where it is applied):
+    grep -n -B2 -A3 "def to_int16\|to_int16(regs" live_detection_and_sensor.py | tee logs/step2_code.txt
+
+  Desk tilt test (40 s): tilt the sensor slowly LEFT and RIGHT, then FORWARD and BACK, about 1-3 degrees.
+  If you have a digital level (or a phone level app), hold it on the sensor and note its reading too.
+    python3 tools/tilt_test.py --port /dev/ttyUSB0 --baud 9600 --seconds 40 2>&1 | tee logs/step2_tilt_terminal.txt
+
+  Pass: the "Result" lines say AngleX and AngleY each went both positive and negative, with small
+  values like +1.5 / -1.5 (never ~358). Write down which angle changed for left/right: that is the
+  cross slope for your mounting. The readings are also saved as logs/step2_tilt_*.csv.
+
+
+STEP 3.1 - Baseline: ORIGINAL v1 script, PyTorch FP32, 5 minutes     save: logs/step3_1_*, runs/step3_1_v1/
+----------------------------------------------------------------------------------------------
+  timeout -s INT 300 python3 baseline_v1/live_detection_and_sensor_v1.py --model models/best.pt \
+      --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --tegrastats \
+      --output-dir runs/step3_1_v1 2>&1 | tee -i logs/step3_1_terminal.txt
+
+  python3 tools/summarize_run.py runs/step3_1_v1 --label "1. Original v1 (Sync PyTorch FP32)" | tee logs/step3_1_row.txt
+
+  - It stops by itself after 5 minutes and prints the run summary (FPS, inference ms, sensor drop rate).
+  - "Average FPS (after warm-up)" is the baseline Vision FPS. The first frame is slow (CUDA start-up).
+  - The sensor drop rate should come out near the July field test (about 35%, about 386 ms gaps).
+  - Only 1 line of the original was changed (while True); everything added is marked "# [baseline instrumentation]".
+    To show this:  grep -n "baseline instrumentation" baseline_v1/live_detection_and_sensor_v1.py
+
+
+STEP 3.2 - v2 script (separate sensor process), PyTorch FP32, 10 minutes + cable unplug
+                                                                    save: logs/step3_2_*, runs/step3_2_v2/
+----------------------------------------------------------------------------------------------
+  timeout -s INT 600 python3 live_detection_and_sensor.py --model models/best.pt \
+      --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --no-blur --tegrastats \
+      --output-dir runs/step3_2_v2 2>&1 | tee -i logs/step3_2_terminal.txt
+
+  LIVE FAULT TEST: at about the 5-minute mark, unplug the USB-RS485 cable, count 3 seconds, plug it
+  back in. Write down the clock time. The terminal should print "Sensor disconnected ... (retrying)"
+  and then "Connected to sensor on /dev/ttyUSB0". If it never reconnects, run  ls /dev/ttyUSB*  in a
+  second terminal: if the adapter came back as /dev/ttyUSB1, that is a real finding to report.
+
+  python3 tools/summarize_run.py runs/step3_2_v2 --label "2. Revised v2 (Async Sensor + PyTorch FP32)" | tee logs/step3_2_row.txt
+
+  - The sensor summary shows: expected records (about 2,400), dropped (%), read mode (single
+    25-register read OR split 2-block fallback), and the average/longest poll gap.
+  - The unplug makes roughly 12-20 slots NO_SENSOR (3 s of unplug plus the time Linux takes to bring the
+    adapter back), so a drop rate of about 0.5-0.8% comes from the unplug alone. Report it that way.
+  - --no-blur keeps the privacy model out of this benchmark (blurring moves to the storage worker in
+    Step 5). Run it in the lab, not on a public sidewalk.
+
+  >>> SEND THESE TO THE PROFESSOR FIRST: logs/step3_1_*, logs/step3_2_*, and the run_summary,
+      sensor_summary, perf and tegrastats files from runs/step3_1_v1 and runs/step3_2_v2.
+
+
+STEP 4 - TensorRT FP16 and INT8 export + accuracy + 10-minute runs   save: logs/step4_*, runs/step4_*/
+----------------------------------------------------------------------------------------------
+  FIRST, once: install the export packages (onnx, onnxslim, Jetson onnxruntime-gpu) with
+  PYTORCH_SETUP.txt Step E. Without them the export stops with "No module named 'onnx'".
+
+  Export (each takes several minutes; both write models/best.engine, so rename right after):
+    yolo export model=models/best.pt format=engine half=True imgsz=416 device=0 2>&1 | tee logs/step4_export_fp16.txt
+    mv models/best.engine models/best_fp16.engine
+
+    yolo export model=models/best.pt format=engine int8=True data=calib/calib.yaml imgsz=416 device=0 2>&1 | tee logs/step4_export_int8.txt
+    mv models/best.engine models/best_int8.engine
+
+  Accuracy on the same 143 images (batch=1 for all three, because the engines are built for batch 1):
+    yolo val model=models/best.pt          data=eval143/eval.yaml imgsz=416 batch=1 device=0 2>&1 | tee logs/step4_val_fp32.txt
+    yolo val model=models/best_fp16.engine data=eval143/eval.yaml imgsz=416 batch=1 device=0 2>&1 | tee logs/step4_val_fp16.txt
+    yolo val model=models/best_int8.engine data=eval143/eval.yaml imgsz=416 batch=1 device=0 2>&1 | tee logs/step4_val_int8.txt
+
+  - On the laptop, best.pt scores mAP50 0.657 on eval143 at batch 1 (0.652 was measured at training
+    time with batch 32). Use the FP32 number measured on the Jetson as the reference.
+  - Pass: FP16 and INT8 each within 0.02 of that FP32 number. If INT8 drops more, report it and use FP16.
+  - Also look at the surfaceproblem line in each output: INT8 usually hurts the weakest class most.
+
+  The 10-minute runs with each engine are done with the Step 5 four-process daemon below. They give
+  Golden Table rows 3 and 4 directly, so no separate v2 + engine runs are needed.
+
+
+STEP 5 - Four-process daemon + TensorRT, 10 minutes per engine       save: logs/step5_*, runs/step5_*/
+----------------------------------------------------------------------------------------------
+  s4a_daemon.py runs Camera Capture, Sensor Poller, TensorRT Inference, and Storage as four processes:
+  newest-frame queue (maxsize=1), lock-protected shared memory for the IMU/GPS snapshot, SQLite with a
+  synced column, people blurred in the storage worker (not the live loop), data folder chmod 700.
+
+  Code evidence for the report:
+    grep -n "maxsize=1\|def camera_process\|def inference_process\|def storage_process\|v2.sensor_process\|synced\|chmod" s4a_daemon.py | tee logs/step5_code.txt
+
+  Row 3 (FP16):
+    python3 s4a_daemon.py --model models/best_fp16.engine --port /dev/ttyUSB0 --baud 9600 --source 0 \
+        --no-display --tegrastats --duration 600 --output-dir runs/step5_fp16 2>&1 | tee -i logs/step5_fp16_terminal.txt
+    python3 tools/summarize_run.py runs/step5_fp16 --label "3. Multi-Process + TensorRT FP16" | tee logs/step5_fp16_row.txt
+
+  Row 4 (INT8):
+    python3 s4a_daemon.py --model models/best_int8.engine --port /dev/ttyUSB0 --baud 9600 --source 0 \
+        --no-display --tegrastats --duration 600 --output-dir runs/step5_int8 2>&1 | tee -i logs/step5_int8_terminal.txt
+    python3 tools/summarize_run.py runs/step5_int8 --label "4. Multi-Process + TensorRT INT8" | tee logs/step5_int8_row.txt
+
+  - The run stops by itself after 600 s (Ctrl+C also stops it cleanly). At the start it prints the four
+    workers with their process IDs: keep that line, it is evidence of the split.
+  - Blurring stays ON here, because it now runs in the storage worker. The run summary shows its time
+    per image; it should not lower the Vision FPS. (If you want to prove that, run INT8 once more with
+    --no-blur and compare.)
+  - "Camera frames: N read, M replaced by a newer frame" shows the maxsize=1 queue working: inference
+    always gets the newest frame instead of falling behind.
+  - Optional: repeat the 3-second cable unplug in one of these runs, as in Step 3.2.
+
+  Storage and sync evidence:
+    ls -ld runs/step5_int8 | tee logs/step5_permissions.txt          (should start with drwx------)
+    python3 tools/sync_upload.py --db runs/step5_int8/s4a.db --status | tee logs/step5_sync_before.txt
+    python3 tools/sync_upload.py --db runs/step5_int8/s4a.db --export-dir sync_export | tee logs/step5_sync.txt
+  The second command writes the unsynced rows to sync_export/ as JSON and marks them synced = 1. With a
+  server, use --url <address> instead of --export-dir. Show 2-3 blurred images from runs/step5_int8/detections/.
+
+
+PACK THE EVIDENCE (no videos or images, so it stays small)
+----------------------------------------------------------------------------------------------
+  tar czf s4a_evidence_$(date +%F).tar.gz logs $(find runs -name "*.csv" -o -name "*.txt")
+  Copy that file to the laptop (USB or scp) and send it to me / the professor.
+  The runs/ folders also hold video and detection images from the lab: keep them private, and
+  delete them when you no longer need them.
+
+
+IF SOMETHING GOES WRONG
+----------------------------------------------------------------------------------------------
+  - "Failed to open video source 0": check  ls /dev/video*  and try --source 1.
+  - Sensor never connects: check the baud rate (9600 unless someone changed it to 115200) and the port.
+  - "Sensor did not answer the 25-register read; switching to two smaller reads": not an error. It is
+    the fallback, and which mode was used is one of the Step 3.2 results.
+  - yolo export fails with an out-of-memory error: close other programs and try again, or add workspace=2.
+  - Any other error: copy the full terminal output (it is already in logs/) and send it to me.

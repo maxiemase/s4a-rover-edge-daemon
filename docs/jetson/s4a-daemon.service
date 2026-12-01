@@ -1,0 +1,34 @@
+# Sidewalks4All daemon as a Linux service (NFR-6: starts at boot, restarts itself after a crash).
+#
+# Install on the Jetson (from ~/Downloads/jetson_transfer):
+#   sudo cp s4a-daemon.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now s4a-daemon      # start now and at every boot
+#   systemctl status s4a-daemon                 # is it running?
+#   journalctl -u s4a-daemon -f                 # live output (Ctrl+C leaves it running)
+#   sudo systemctl stop s4a-daemon              # stop (also before any manual benchmark run)
+#   sudo systemctl disable s4a-daemon           # do not start at boot any more
+#
+# Notes:
+# - Restart=always (not on-failure): if the camera or engine fails to open, the daemon ends normally
+#   (exit code 0), and on-failure would leave it stopped. "systemctl stop" still stops it for good.
+# - No --tare here: tare zeroes whatever slope the rover is parked on at boot. Tare once by hand on a
+#   surface checked with the digital level, or leave it off (the desk tilt test showed it reads level).
+# - Data goes to /home/uecyber/s4a_data (folder created by the daemon, chmod 700).
+
+[Unit]
+Description=Sidewalks4All Onboard Rover Edge Telemetry & Vision Daemon
+After=network.target
+
+[Service]
+Type=simple
+User=uecyber
+WorkingDirectory=/home/uecyber/Downloads/jetson_transfer
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=-/usr/bin/v4l2-ctl -d /dev/video0 -c auto_exposure=1 -c exposure_time_absolute=150
+ExecStart=/usr/bin/python3 /home/uecyber/Downloads/jetson_transfer/s4a_daemon.py --model models/best_int8.engine --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --output-dir /home/uecyber/s4a_data
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

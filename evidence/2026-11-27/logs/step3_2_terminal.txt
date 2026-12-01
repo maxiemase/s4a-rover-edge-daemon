@@ -1,0 +1,21 @@
+Logging power/thermals to runs/step3_2_v2/tegrastats_20261127_130535.txt
+Connected to sensor on /dev/ttyUSB0 @ 9600 baud
+Sensor run: 599.4 s, 2398 expected 250 ms records
+  OK:               2398
+  STALE (no reply): 0
+  NO_SENSOR:        0
+  Missed slots:     0
+  Dropped:          0 (0.00%)
+  Read mode:        single 25-register read
+  Poll gap (OK):    average 250.0 ms, longest 253 ms
+Loading model: models/best.pt
+WARNING: privacy blurring is OFF - saved video and images will show people
+Camera mode: 640x480 MJPG @ 30 FPS (requested 640x480@30:MJPG)
+Starting detection. Press 'q' (window) or Ctrl+C to quit.
+Failed to grab frame or end of video.
+Detection run: 593.6 s, 10058 frames
+  Average FPS:            16.94
+  Average inference time: 32.1 ms
+  Model:                  models/best.pt
+  Privacy blurring:       OFF
+Finished.

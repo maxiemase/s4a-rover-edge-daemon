@@ -1,0 +1,161 @@
+SIDEWALKS4ALL - FINAL RERUN (follows Dr. O's "Hardware Log Audit & Final Rerun Guide")
+====================================================================================
+Already PASSED, do NOT repeat: Step 2 (tilt test) and Step 4 (export + yolo val).
+To do: (A) camera fix + 15 s test, (B) four benchmark runs, (C) detection + privacy run, (D) pack and send.
+
+What changed in the scripts (copy the NEW versions to the Jetson first):
+  live_detection_and_sensor.py, s4a_daemon.py, baseline_v1/live_detection_and_sensor_v1.py
+      -> the camera now opens as MJPG 640x480 @ 30 FPS (guide Note 1). At start-up each prints a
+         "Camera mode: ..." line. (v1 got only these 5 camera lines, marked [baseline instrumentation].)
+  tools/summarize_run.py -> uses the LONGEST run in a folder, never an aborted 2 s one (guide Note 2).
+                            It prints "Run used: <time stamp>". You can force one with --run 20261122_161131
+  tools/make_test_video.py + test_media/sidewalk_test.mp4 -> 143 Evansville sidewalk images as a
+                            2.4-minute video, for the detection run (guide Note 3).
+
+Work in:  cd ~/Downloads/jetson_transfer
+  mkdir -p logs runs
+
+CHECK FIRST that the new scripts are really in this folder (the Nov 27 runs used the OLD ones):
+  unzip -o ~/Downloads/jetson_update_2026-11-27.zip -d ~/Downloads/jetson_transfer
+  grep -c "Camera mode" live_detection_and_sensor.py baseline_v1/live_detection_and_sensor_v1.py
+  grep -c "Run used" tools/summarize_run.py
+  ls -l test_media/sidewalk_test.mp4
+  GOOD: every grep count is 1 or more, and the video is about 32 MB. If any count is 0, STOP.
+  (If unzip says "cannot find", find the zip with:  find ~ -name "jetson_update_2026-11-27.zip")
+
+WHERE EVERYTHING GOES (you do not record any video yourself)
+  - Runs 1 and 2 (v1, v2) record the camera automatically:  runs/step3_1_v1/recording_*.mp4  and
+    runs/step3_2_v2/recording_*.mp4  (v2 splits it into 1-minute pieces). These stay on the Jetson,
+    they are not needed in the evidence file.
+  - Runs 3, 4 and the detection run (daemon) record NO video. They save detection images in
+    runs/<run>/detections/ and all records in runs/<run>/s4a.db.
+  - The detection run does not use the camera: it PLAYS the ready-made video test_media/sidewalk_test.mp4
+    (already in this zip, nothing to record).
+  - Terminal output of every run -> logs/ .  Numbers (CSV/TXT) -> runs/<run>/ .
+
+
+A) CAMERA FIX + 15-SECOND TEST
+------------------------------
+  1. Keep the old results (nothing is deleted):
+       mkdir -p old_nov22
+       mv runs/step3_1_v1 runs/step3_2_v2 runs/step5_fp16 runs/step5_int8 old_nov22/
+
+  2. Free the camera (fixes "can't open camera by index"):
+       fuser -k /dev/video0
+     (If it says "command not found": sudo apt-get install -y psmisc. If it prints nothing, the camera was free.)
+
+  3. Set the camera mode and a fixed exposure (guide Note 1). Turn the room lights ON.
+       v4l2-ctl -d /dev/video0 --set-fmt-video=width=640,height=480,pixelformat=MJPG --set-parm=30
+       v4l2-ctl -d /dev/video0 -c auto_exposure=1 -c exposure_time_absolute=150
+     If the second line says "unknown control", use the older names:
+       v4l2-ctl -d /dev/video0 -c exposure_auto=1 -c exposure_absolute=150
+     If the picture looks too dark, use 300 instead of 150 (still fast enough for 30 FPS).
+     ("v4l2-ctl: command not found":  sudo apt-get install -y v4l-utils)
+
+  4. 15-second test with the INT8 engine (the guide asks for this before the 10-minute runs):
+       python3 s4a_daemon.py --model models/best_int8.engine --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --no-blur --duration 15 --output-dir runs/camtest
+
+     GOOD: "Camera mode: 640x480 MJPG @ 30 FPS" and "Average FPS" of 20 or more.
+     Still about 5 FPS: take a photo of the screen AND of this, and send it:
+       v4l2-ctl -d /dev/video0 --list-formats-ext
+
+  Before EVERY run below: fuser -k /dev/video0, wait 3 seconds. Do not unplug the camera
+  (if you do, repeat step 3).
+
+
+B) THE FOUR BENCHMARK RUNS (copy each line exactly; each run stops by itself)
+---------------------------------------------------------------------------
+  Run 1 - Step 3.1, v1 baseline, 5 minutes
+    fuser -k /dev/video0; sleep 3
+    timeout -s INT 300 python3 baseline_v1/live_detection_and_sensor_v1.py --model models/best.pt --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --tegrastats --output-dir runs/step3_1_v1 2>&1 | tee -i logs/step3_1_terminal.txt
+    python3 tools/summarize_run.py runs/step3_1_v1 --label "1. Original v1 (Sync PyTorch FP32)" | tee logs/step3_1_row.txt
+
+  Run 2 - Step 3.2, v2, 10 minutes, WITH THE CABLE UNPLUG
+    fuser -k /dev/video0; sleep 3
+    timeout -s INT 600 python3 live_detection_and_sensor.py --model models/best.pt --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --no-blur --tegrastats --output-dir runs/step3_2_v2 2>&1 | tee -i logs/step3_2_terminal.txt
+         At about 5:00, unplug the USB-RS485 cable, count 3 seconds, plug it back in. Write down the
+         clock time. The terminal must show "Sensor disconnected ... (retrying)" and then
+         "Connected to sensor". The sensor summary should then show NO_SENSOR rows (about 12-20)
+         followed by OK again (guide Note 4).
+    python3 tools/summarize_run.py runs/step3_2_v2 --label "2. Revised v2 (Async Sensor + PyTorch FP32)" | tee logs/step3_2_row.txt
+
+  Run 3 - Step 5, FP16 daemon, 10 minutes
+    fuser -k /dev/video0; sleep 3
+    python3 s4a_daemon.py --model models/best_fp16.engine --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --tegrastats --duration 600 --output-dir runs/step5_fp16 2>&1 | tee -i logs/step5_fp16_terminal.txt
+    python3 tools/summarize_run.py runs/step5_fp16 --label "3. Multi-Process + TensorRT FP16" | tee logs/step5_fp16_row.txt
+
+  Run 4 - Step 5, INT8 daemon, 10 minutes, then the storage/sync proof
+    fuser -k /dev/video0; sleep 3
+    python3 s4a_daemon.py --model models/best_int8.engine --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --tegrastats --duration 600 --output-dir runs/step5_int8 2>&1 | tee -i logs/step5_int8_terminal.txt
+    python3 tools/summarize_run.py runs/step5_int8 --label "4. Multi-Process + TensorRT INT8" | tee logs/step5_int8_row.txt
+    ls -ld runs/step5_int8 | tee logs/step5_permissions.txt
+    python3 tools/sync_upload.py --db runs/step5_int8/s4a.db --status | tee logs/step5_sync_before.txt
+    python3 tools/sync_upload.py --db runs/step5_int8/s4a.db --export-dir sync_export | tee logs/step5_sync.txt
+
+  - Run each summarize line only AFTER its run has finished.
+  - If a run dies in the first seconds: fuser -k /dev/video0, wait 3 s, run it again. The summarizer
+    now picks the longest run, so the short failed files no longer matter (you may also delete them).
+  - Check each "Golden Table row" line says "Run used:" with the full-length run.
+
+
+C) DETECTION + PRIVACY RUN (about 2.5 min) - so "Detections stored" is more than 0 (guide Note 3)
+-----------------------------------------------------------------------------------------------
+  Real sidewalk images through the full four-process daemon, with the real sensor polling and
+  blurring ON (no --no-blur):
+    python3 s4a_daemon.py --model models/best_int8.engine --port /dev/ttyUSB0 --baud 9600 --source test_media/sidewalk_test.mp4 --no-display --tegrastats --duration 160 --output-dir runs/step5_detect 2>&1 | tee -i logs/step5_detect_terminal.txt
+
+  Then:
+    python3 tools/sync_upload.py --db runs/step5_detect/s4a.db --status | tee logs/step5_detect_db.txt
+    ls runs/step5_detect/detections | head -20 | tee logs/step5_detect_images.txt
+
+  GOOD: "Detections stored: N rows, M images" with N and M above 0, and the detections table not empty.
+  Look at 2-3 saved images in runs/step5_detect/detections/ : boxes drawn, any people pixelated.
+
+  Optional extra privacy proof (guide): during a short live-camera run, hold a printed sidewalk photo
+  and stand in view yourself for a few seconds, then check that your face is pixelated:
+    python3 s4a_daemon.py --model models/best_int8.engine --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --duration 60 --output-dir runs/step5_privacy
+  Keep these images private (they show you); do not put them in the evidence file.
+
+
+D) PACK AND SEND
+----------------
+  tar czf s4a_evidence_rerun_$(date +%F).tar.gz logs $(find runs -name "*.csv" -o -name "*.txt")
+  Copy it to the laptop project folder (like last time). I will fill in the Golden Table and the paper.
+  Also pick 2-3 blurred images from runs/step5_detect/detections/ and copy them separately.
+
+  Last item on the guide's checklist (not on the Jetson): upload the Step 1 files to Blackboard:
+    Sidewalks4All_Requirements_Document.pdf  and  Sidewalks4All_System_Architecture.pdf
+
+
+=====================================================================================
+DEC 2026 ADD-ON (Dr. O's "Code, Physics & Math Review"): about 10 minutes on the Jetson
+=====================================================================================
+FIRST copy the new files in (same as last time: unzip, then copy INTO jetson_transfer):
+  cp -r ~/Downloads/jetson_update_2026-11-30/. ~/Downloads/jetson_transfer/
+  cd ~/Downloads/jetson_transfer
+  grep -c "ADA_CROSS_DEG" live_detection_and_sensor.py        (must print 2 or more)
+  ls s4a-daemon.service                                        (must exist)
+
+E) CABLE UNPLUG, 45 seconds (review Item 5)
+  fuser -k /dev/video0; sleep 3
+  timeout -s INT 45 python3 live_detection_and_sensor.py --model models/best.pt --port /dev/ttyUSB0 --baud 9600 --source 0 --no-display --no-blur --output-dir runs/step3_2_unplug 2>&1 | tee -i logs/step3_2_unplug_terminal.txt
+  When "Connected to sensor" has printed and about 15 s have passed: UNPLUG the USB-RS485 cable,
+  count 3 seconds, PLUG IT BACK IN. Then just wait; it stops by itself at 45 s.
+  GOOD: the terminal shows "Sensor disconnected ... (retrying)", then "Connected to sensor" again,
+        and the summary at the end shows NO_SENSOR: 12 or more (not 0).
+  If NO_SENSOR is 0, the cable you pulled was not the sensor cable: run it again.
+
+F) SERVICE PROOF (review Item 4, NFR-6): starts by itself and restarts after a crash
+  sudo cp s4a-daemon.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl start s4a-daemon
+  sleep 20; systemctl status s4a-daemon --no-pager | tee logs/service_status_1.txt
+  sudo pkill -9 -f s4a_daemon.py              (simulates a crash)
+  sleep 10; systemctl status s4a-daemon --no-pager | tee logs/service_status_2.txt
+  journalctl -u s4a-daemon --no-pager -n 60 | tee logs/service_journal.txt
+  sudo systemctl stop s4a-daemon              (IMPORTANT: stop it, it holds the camera and sensor)
+  GOOD: both status files say "active (running)" with DIFFERENT "Main PID" numbers.
+  (To start it at every boot later: sudo systemctl enable s4a-daemon. Not needed for the evidence.)
+
+G) PACK AND SEND
+  tar czf s4a_evidence_review_$(date +%F).tar.gz logs/step3_2_unplug_terminal.txt logs/service_*.txt runs/step3_2_unplug
